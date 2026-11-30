@@ -336,6 +336,13 @@ export default function CardComments({ card, readOnly = false, highlightCommentI
     (c) => !c.parentId || !card.comments.some((p) => p.id === c.parentId),
   )
 
+  /** The author's display name, for labelling a comment's reply group. */
+  const replyGroupName = (comment: typeof card.comments[number]) =>
+    boardMembers.find((m) => m.id === comment.authorId)?.name ||
+    store.data.members[comment.authorId]?.name ||
+    (comment.authorId === store.currentUserId ? store.data.members[YOU_ID]?.name : undefined) ||
+    'comment'
+
   const renderMentionText = (text: string, members: Member[]) =>
     parseMentions(text).map((part, i) =>
       part.type === 'mention' && part.userId ? (
@@ -542,68 +549,78 @@ export default function CardComments({ card, readOnly = false, highlightCommentI
           return (
             <div key={comment.id} className="space-y-4">
               {renderComment(comment)}
-              {hiddenCount > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setExpandedThreads((prev) => ({ ...prev, [comment.id]: true }))}
-                  className="ml-11 text-xs font-medium text-primary-hover hover:underline"
+              {(replies.length > 0 || (replyTo === comment.id && !readOnly)) && (
+                // Replies sit indented under their comment, with a thread line
+                // down from the comment's avatar, so they read as answers to it.
+                <div
+                  role="group"
+                  aria-label={`Replies to ${replyGroupName(comment)}`}
+                  className="ml-[17px] space-y-4 border-l-2 border-border-strong pl-4 sm:pl-5"
                 >
-                  View {hiddenCount} earlier {hiddenCount === 1 ? 'reply' : 'replies'}
-                </button>
-              )}
-              {visibleReplies.map((reply) => renderComment(reply))}
-              {replyTo === comment.id && !readOnly && (
-                <div className="relative flex items-start gap-2">
-                  {you && <Avatar member={you} size={36} />}
-                  <div className="relative flex-1">
-                    <input
-                      ref={replyInputRef}
-                      autoFocus
-                      value={replyText}
-                      onChange={handleReplyChange}
-                      onKeyDown={(e) => handleKeyDown(e, 'reply', comment.id)}
-                      placeholder="Write a reply…"
-                      aria-label="Write a reply, press Enter to post"
-                      className="w-full rounded-2xl border border-border-strong bg-surface px-4 py-2.5 text-sm text-text-primary outline-none transition-colors duration-150 placeholder:text-text-muted focus:border-primary focus:ring-2 focus:border-primary/20"
-                    />
-                    {mentionOpen && filteredMembers.length > 0 && (
-                      <div data-mention-popover className="absolute bottom-full left-0 z-30 mb-1 max-h-48 w-64 overflow-y-auto rounded-lg border border-border bg-surface-elevated shadow-subtle">
-                        {filteredMembers.map((member, i) => (
-                          <button
-                            key={member.id}
-                            type="button"
-                            onClick={() => insertMention(member, 'reply')}
-                            className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors ${
-                              i === mentionIndex ? 'bg-primary-subtle' : 'hover:bg-surface-alt'
-                            }`}
-                          >
-                            <Avatar member={member} size={20} />
-                            <span className="truncate font-medium text-text-primary">{member.name}</span>
-                          </button>
-                        ))}
+                  {hiddenCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setExpandedThreads((prev) => ({ ...prev, [comment.id]: true }))}
+                      className="text-xs font-medium text-primary-hover hover:underline"
+                    >
+                      View {hiddenCount} earlier {hiddenCount === 1 ? 'reply' : 'replies'}
+                    </button>
+                  )}
+                  {visibleReplies.map((reply) => renderComment(reply))}
+                  {replyTo === comment.id && !readOnly && (
+                    <div className="relative flex items-start gap-2">
+                      {you && <Avatar member={you} size={36} />}
+                      <div className="relative flex-1">
+                        <input
+                          ref={replyInputRef}
+                          autoFocus
+                          value={replyText}
+                          onChange={handleReplyChange}
+                          onKeyDown={(e) => handleKeyDown(e, 'reply', comment.id)}
+                          placeholder="Write a reply…"
+                          aria-label="Write a reply, press Enter to post"
+                          className="w-full rounded-2xl border border-border-strong bg-surface px-4 py-2.5 text-sm text-text-primary outline-none transition-colors duration-150 placeholder:text-text-muted focus:border-primary focus:ring-2 focus:border-primary/20"
+                        />
+                        {mentionOpen && filteredMembers.length > 0 && (
+                          <div data-mention-popover className="absolute bottom-full left-0 z-30 mb-1 max-h-48 w-64 overflow-y-auto rounded-lg border border-border bg-surface-elevated shadow-subtle">
+                            {filteredMembers.map((member, i) => (
+                              <button
+                                key={member.id}
+                                type="button"
+                                onClick={() => insertMention(member, 'reply')}
+                                className={`flex w-full items-center gap-2 px-3 py-2 text-left text-sm transition-colors ${
+                                  i === mentionIndex ? 'bg-primary-subtle' : 'hover:bg-surface-alt'
+                                }`}
+                              >
+                                <Avatar member={member} size={20} />
+                                <span className="truncate font-medium text-text-primary">{member.name}</span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                          {replyText.trim() && replyText.includes('@') && (
+                            <div className="mt-1 px-4 text-xs text-text-muted">
+                              {renderMentionText(toStructured(replyText), boardMembers)}
+                            </div>
+                          )}
                       </div>
-                    )}
-                      {replyText.trim() && replyText.includes('@') && (
-                        <div className="mt-1 px-4 text-xs text-text-muted">
-                          {renderMentionText(toStructured(replyText), boardMembers)}
-                        </div>
-                      )}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => submit(comment.id, replyText)}
-                    disabled={!replyText.trim()}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors duration-150 hover:bg-primary-hover disabled:opacity-40"
-                  >
-                    <Send size={14} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { setReplyTo(null); setReplyText('') }}
-                    className="text-xs text-text-muted transition-colors hover:text-text-secondary"
-                  >
-                    Cancel
-                  </button>
+                      <button
+                        type="button"
+                        onClick={() => submit(comment.id, replyText)}
+                        disabled={!replyText.trim()}
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground transition-colors duration-150 hover:bg-primary-hover disabled:opacity-40"
+                      >
+                        <Send size={14} />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setReplyTo(null); setReplyText('') }}
+                        className="text-xs text-text-muted transition-colors hover:text-text-secondary"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
