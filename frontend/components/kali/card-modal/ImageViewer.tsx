@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X, ChevronLeft, ChevronRight, ExternalLink, Download, Trash2, ImageIcon } from 'lucide-react'
+import { videoPoster } from '@/lib/kali/utils/media'
 
 export interface ViewerImage {
   url: string
@@ -13,6 +14,8 @@ export interface ViewerImage {
   isCover: boolean
   mediaId?: string
   publicId?: string
+  /** Videos play centered with native controls; everything else is an image. */
+  kind?: 'image' | 'video'
 }
 
 interface ImageViewerProps {
@@ -95,7 +98,7 @@ export default function ImageViewer({ images, startIndex, canEdit, onClose, onRe
     const prev = images[(index - 1 + total) % total]
     const next = images[(index + 1) % total]
     for (const n of [prev, next]) {
-      if (!n) continue
+      if (!n || n.kind === 'video') continue
       const i = new Image()
       i.src = displayedUrl(n.url)
     }
@@ -185,7 +188,7 @@ export default function ImageViewer({ images, startIndex, canEdit, onClose, onRe
           <button
             type="button"
             onClick={() => setIndex((i) => (i - 1 + total) % total)}
-            aria-label="Previous image"
+            aria-label="Previous attachment"
             className="absolute left-2 top-1/2 z-[101] -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition-colors duration-150 hover:bg-white/20 sm:left-4"
           >
             <ChevronLeft size={22} />
@@ -193,7 +196,7 @@ export default function ImageViewer({ images, startIndex, canEdit, onClose, onRe
           <button
             type="button"
             onClick={() => setIndex((i) => (i + 1) % total)}
-            aria-label="Next image"
+            aria-label="Next attachment"
             className="absolute right-2 top-1/2 z-[101] -translate-y-1/2 flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-white transition-colors duration-150 hover:bg-white/20 sm:right-4"
           >
             <ChevronRight size={22} />
@@ -214,14 +217,28 @@ export default function ImageViewer({ images, startIndex, canEdit, onClose, onRe
               <div className="h-8 w-8 animate-spin rounded-full border-2 border-white/30 border-t-white" />
             </div>
           )}
-          <img
-            src={displayedUrl(img.url)}
-            alt={img.name}
-            onLoad={() => setSettledIndex(index)}
-            onError={() => setSettledIndex(index)}
-            className="max-h-[calc(100vh-160px)] max-w-full rounded-lg object-contain shadow-2xl"
-            style={{ maxWidth: '100%' }}
-          />
+          {img.kind === 'video' ? (
+            <video
+              key={img.url}
+              src={img.url}
+              poster={videoPoster(img.url) ?? undefined}
+              controls
+              autoPlay
+              playsInline
+              onLoadedData={() => setSettledIndex(index)}
+              onError={() => setSettledIndex(index)}
+              className="max-h-[calc(100vh-160px)] max-w-full rounded-lg bg-black object-contain shadow-2xl"
+            />
+          ) : (
+            <img
+              src={displayedUrl(img.url)}
+              alt={img.name}
+              onLoad={() => setSettledIndex(index)}
+              onError={() => setSettledIndex(index)}
+              className="max-h-[calc(100vh-160px)] max-w-full rounded-lg object-contain shadow-2xl"
+              style={{ maxWidth: '100%' }}
+            />
+          )}
         </div>
 
         {/* Counter */}

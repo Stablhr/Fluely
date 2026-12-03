@@ -8,6 +8,7 @@ import { useStore } from '@/lib/kali/store/useStore'
 import { formatDate, getUrgency } from '@/lib/kali/utils/dates'
 import LabelChip from '../shared/Chip'
 import Avatar from '../shared/Avatar'
+import VideoThumb from '../shared/VideoThumb'
 
 interface CardTileProps {
   card: Card
@@ -92,15 +93,10 @@ function CardTile({ card, index, onOpenCard }: CardTileProps) {
               }`}
             >
               {coverIsVideo ? (
-                <video
-                  src={imageCover}
-                  className={`block w-full bg-black object-cover ${
-                    coverStrip ? 'h-8' : 'aspect-[4/5]'
-                  }`}
-                  muted
-                  playsInline
-                  preload="metadata"
-                  draggable={false}
+                <VideoThumb
+                  url={imageCover}
+                  className={`w-full ${coverStrip ? 'h-8' : 'aspect-[4/5]'}`}
+                  showPlay={!coverStrip}
                 />
               ) : (
                 <img

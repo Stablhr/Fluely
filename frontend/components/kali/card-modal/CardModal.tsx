@@ -12,6 +12,7 @@ import CardLocation from './CardLocation'
 import CardAttachments from './CardAttachments'
 import CardComments from './CardComments'
 import ImageViewer, { type ViewerImage } from './ImageViewer'
+import VideoThumb from '../shared/VideoThumb'
 import MoveToListMenu from './MoveToListMenu'
 import { deleteMedia } from '@/lib/api/mediaApi'
 import CardActivity from './CardActivity'
@@ -71,9 +72,10 @@ const { data, updateCard, addActivity, deleteCard, archiveCard, toggleDone, canW
   const coverPadding = card.cover ? 'p-4 sm:p-6' : 'px-4 pb-4 pt-14 sm:px-6 sm:pb-6 sm:pt-16'
 
   const viewerImages: ViewerImage[] = []
-  if (card.cover && typeof card.cover !== 'string' && card.cover.type === 'image') {
+  if (card.cover && typeof card.cover !== 'string' && (card.cover.type === 'image' || card.cover.type === 'video')) {
     const url = card.cover.dataUrl
-    const att = card.files.find((f) => f.type === 'image' && f.dataUrl === url)
+    const kind = card.cover.type
+    const att = card.files.find((f) => f.type === kind && f.dataUrl === url)
     viewerImages.push({
       url,
       name: att?.name ?? url.split('/').pop() ?? 'cover.jpg',
@@ -83,10 +85,11 @@ const { data, updateCard, addActivity, deleteCard, archiveCard, toggleDone, canW
       isCover: true,
       mediaId: card.cover.mediaId ?? att?.mediaId,
       publicId: att?.publicId,
+      kind,
     })
   }
   for (const f of card.files) {
-    if (f.type !== 'image') continue
+    if (f.type !== 'image' && f.type !== 'video') continue
     if (viewerImages.some((v) => v.url === f.dataUrl)) continue
     viewerImages.push({
       url: f.dataUrl,
@@ -97,6 +100,7 @@ const { data, updateCard, addActivity, deleteCard, archiveCard, toggleDone, canW
       isCover: false,
       mediaId: f.mediaId,
       publicId: f.publicId,
+      kind: f.type,
     })
   }
 
@@ -206,13 +210,14 @@ const { data, updateCard, addActivity, deleteCard, archiveCard, toggleDone, canW
                   style={{ background: card.cover as string }}
                 />
               ) : card.cover.type === 'video' ? (
-                <video
-                  src={card.cover.dataUrl}
-                  className="h-full w-full bg-black object-cover"
-                  controls
-                  playsInline
-                  preload="metadata"
-                />
+                <button
+                  type="button"
+                  onClick={(e) => openViewerAt(card.cover && typeof card.cover !== 'string' ? card.cover.dataUrl : '', e.currentTarget)}
+                  className="block h-full w-full transition-[filter] duration-150 hover:brightness-90"
+                  aria-label="Play cover video"
+                >
+                  <VideoThumb url={card.cover.dataUrl} className="h-full w-full" playSize={card.coverSize === 'large' ? 22 : 14} />
+                </button>
               ) : (
                 <button
                   type="button"
