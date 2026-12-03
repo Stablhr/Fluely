@@ -1,4 +1,4 @@
-import {renderEmailLayout} from './boardInvitationEmail';
+import {escapeHtml, renderEmailLayout} from './boardInvitationEmail';
 
 export type MentionEmailParams = {
   appName?: string;
@@ -9,15 +9,6 @@ export type MentionEmailParams = {
   snippet: string;
   boardUrl: string;
 };
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
 
 /** "Someone mentioned you in a comment" -- sent when `email.mentions` is on. */
 export function mentionEmailTemplate(params: MentionEmailParams) {
@@ -41,11 +32,9 @@ export function mentionEmailTemplate(params: MentionEmailParams) {
     `"${params.snippet}"\n`;
 
   const footer = 'You can turn off mention emails in your notification settings.';
-  // The layout drops the title into the HTML as-is, so hand it an escaped copy
-  // and keep the raw one for the subject and plain-text body.
   const rendered = renderEmailLayout({
     appName: params.appName,
-    title: escapeHtml(title),
+    title,
     bodyHtml,
     bodyText,
     cta: {label: 'Open board', url: params.boardUrl},

@@ -90,6 +90,7 @@ export default function SignUpPage() {
             id="firstName"
             type="text"
             autoComplete="given-name"
+            maxLength={50}
             placeholder="Juan"
             value={firstName}
             onChange={e => setFirstName(e.target.value)}
@@ -105,6 +106,7 @@ export default function SignUpPage() {
             id="lastName"
             type="text"
             autoComplete="family-name"
+            maxLength={50}
             placeholder="Dela Cruz"
             value={lastName}
             onChange={e => setLastName(e.target.value)}
