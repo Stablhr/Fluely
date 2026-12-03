@@ -12,7 +12,7 @@ import CardLocation from './CardLocation'
 import CardAttachments from './CardAttachments'
 import CardComments from './CardComments'
 import ImageViewer, { type ViewerImage } from './ImageViewer'
-import VideoThumb from '../shared/VideoThumb'
+import InlineVideo from '../shared/InlineVideo'
 import MoveToListMenu from './MoveToListMenu'
 import { deleteMedia } from '@/lib/api/mediaApi'
 import CardActivity from './CardActivity'
@@ -203,21 +203,14 @@ const { data, updateCard, addActivity, deleteCard, archiveCard, toggleDone, canW
         {/* Scrollable area: cover + content */}
         <div className="scroll-slim min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
           {card.cover && (
-            <div className={`w-full ${card.coverSize === 'large' ? 'h-48' : typeof card.cover === 'string' ? 'h-28' : 'h-16'}`}>
+            <div className={`w-full ${typeof card.cover !== 'string' && card.cover.type === 'video' ? (card.coverSize === 'large' ? 'h-72' : 'h-48') : card.coverSize === 'large' ? 'h-48' : typeof card.cover === 'string' ? 'h-28' : 'h-16'}`}>
               {typeof card.cover === 'string' ? (
                 <div
                   className="h-full w-full"
                   style={{ background: card.cover as string }}
                 />
               ) : card.cover.type === 'video' ? (
-                <button
-                  type="button"
-                  onClick={(e) => openViewerAt(card.cover && typeof card.cover !== 'string' ? card.cover.dataUrl : '', e.currentTarget)}
-                  className="block h-full w-full transition-[filter] duration-150 hover:brightness-90"
-                  aria-label="Play cover video"
-                >
-                  <VideoThumb url={card.cover.dataUrl} className="h-full w-full" playSize={card.coverSize === 'large' ? 22 : 14} />
-                </button>
+                <InlineVideo url={card.cover.dataUrl} label="Cover video" className="h-full w-full" />
               ) : (
                 <button
                   type="button"

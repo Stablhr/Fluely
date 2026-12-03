@@ -9,7 +9,7 @@ import { formatSize } from '@/lib/kali/utils/format'
 import { getFriendlyErrorMessage } from '@/lib/api/getFriendlyErrorMessage'
 import { deleteMedia, uploadMediaFile } from '@/lib/api/mediaApi'
 import SectionLabel from '../shared/SectionLabel'
-import VideoThumb from '../shared/VideoThumb'
+import InlineVideo from '../shared/InlineVideo'
 
 /**
  * Mirrors the backend's `MEDIA_MAX_FILE_SIZE_MB` default. The server rejects
@@ -103,7 +103,13 @@ export default function CardAttachments({
             (card.cover.type === 'image' || card.cover.type === 'video') &&
             card.cover.dataUrl === attachment.dataUrl
           return (
-          <div key={attachment.id} className="flex items-center gap-3 rounded-md bg-surface-alt px-3 py-2">
+          <div key={attachment.id} className="rounded-md bg-surface-alt">
+          {attachment.type === 'video' && (
+            <div className="px-3 pt-3">
+              <InlineVideo url={attachment.dataUrl} label={attachment.name} />
+            </div>
+          )}
+          <div className="flex items-center gap-3 px-3 py-2">
             {attachment.type === 'image' ? (
               <button
                 type="button"
@@ -117,20 +123,11 @@ export default function CardAttachments({
                   className="h-full w-full object-cover"
                 />
               </button>
-            ) : attachment.type === 'video' ? (
-              <button
-                type="button"
-                onClick={(e) => onViewImage?.(attachment, e.currentTarget)}
-                className="h-11 w-11 shrink-0 overflow-hidden rounded-md transition-transform duration-150 hover:scale-[1.03] focus:outline-none focus:ring-2 focus:ring-primary"
-                aria-label={`Play ${attachment.name}`}
-              >
-                <VideoThumb url={attachment.dataUrl} className="h-full w-full" playSize={12} />
-              </button>
-            ) : (
+            ) : attachment.type !== 'video' ? (
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-surface-elevated text-text-secondary">
                 <FileText size={16} />
               </span>
-            )}
+            ) : null}
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1.5">
                 <span className="min-w-0 truncate text-sm font-medium text-text-primary">{attachment.name}</span>
@@ -157,6 +154,7 @@ export default function CardAttachments({
               </svg>
             </button>
             )}
+          </div>
           </div>
           )
         })}
