@@ -160,6 +160,9 @@ export async function uploadMediaDirect(
   const total = file.size
   let offset = 0
   let uploaded: { secure_url: string; public_id: string; resource_type: string } | null = null
+  // Cloudinary stitches chunks together only when they share this id; without it
+  // every chunk after the first is treated as a new, incomplete upload.
+  const uploadId = crypto.randomUUID()
 
   while (offset < total) {
     const end = Math.min(offset + CHUNK_SIZE, total) - 1
@@ -178,6 +181,7 @@ export async function uploadMediaDirect(
       method: 'POST',
       headers: {
         'Content-Range': `bytes ${offset}-${end}/${total}`,
+        'X-Unique-Upload-Id': uploadId,
       },
       body: form,
     })
