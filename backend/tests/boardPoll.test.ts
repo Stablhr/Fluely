@@ -221,7 +221,7 @@ describe('pollController.poll', () => {
 
     jest.spyOn(pollService, 'poll').mockResolvedValue(mockResult);
 
-    await import('../api/controllers/poll.controller').then(m => m.pollController.poll(req, res));
+    await import('../api/controllers/poll.controller').then(m => m.pollController.poll(req, res, jest.fn()));
 
     expect(res.json).toHaveBeenCalledWith({
       success: true,
@@ -240,8 +240,22 @@ describe('pollController.poll', () => {
       status: jest.fn().mockReturnThis()
     } as any;
 
-    await expect(
-      import('../api/controllers/poll.controller').then(m => m.pollController.poll(req, res))
-    ).rejects.toMatchObject({statusCode: 400, code: 'VALIDATION_ERROR'});
+    const next = jest.fn();
+    await import('../api/controllers/poll.controller').then(m => m.pollController.poll(req, res, next));
+    expect(next).toHaveBeenCalledWith(expect.objectContaining({statusCode: 400, code: 'VALIDATION_ERROR'}));
+    expect(res.json).not.toHaveBeenCalled();
+  });
+
+  it('hands a database error to the error handler instead of leaving the request hanging', async () => {
+    const req = mockRequest(makeActor(), makeBoard(5));
+    req.query = {};
+    const res = {json: jest.fn(), status: jest.fn().mockReturnThis()} as any;
+    const failure = new Error('connection reset');
+    const spy = jest.spyOn(pollService, 'poll').mockRejectedValue(failure);
+
+    const next = jest.fn();
+    await import('../api/controllers/poll.controller').then(m => m.pollController.poll(req, res, next));
+    spy.mockRestore();
+    expect(next).toHaveBeenCalledWith(failure);
   });
 });
