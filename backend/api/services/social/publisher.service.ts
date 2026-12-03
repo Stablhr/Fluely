@@ -203,46 +203,17 @@ export async function runPublishingJob(jobId: string): Promise<{status: string}>
 
   const content = contentFor(post, target);
   const mode = platformMode(job.platform);
+  const dryRun = mode !== 'live';
+  let result: PublishResult;
+  // Only the platform call is retried. A database error after the platform accepted the post
+  // must not re-queue it, or the post goes out twice.
   try {
     const problems = validateContent(job.platform, content);
     if (problems.length) throw new ProviderError(problems.join('. '), 'INVALID_CONTENT', false);
     if (mode === 'disabled') {
       throw new ProviderError(`${PLATFORM_LABELS[job.platform]} is turned off`, 'PLATFORM_DISABLED', false);
     }
-    const result = mode === 'live' ? await publishLive(job, post, content) : await simulate(job.platform);
-    const dryRun = mode !== 'live';
-
-    await PublishingJobModel.updateOne(
-      {_id: job._id},
-      {
-        $set: {
-          status: 'completed',
-          completedAt: new Date(),
-          error: null,
-          errorCode: null,
-          dryRun,
-          publishResult: result
-        }
-      }
-    ).exec();
-    await setTarget(
-      post,
-      job.platform,
-      {
-        status: 'posted',
-        externalPostId: result.externalPostId,
-        platformPostId: result.externalPostId,
-        ...(result.publishedUrl ? {publishedUrl: result.publishedUrl} : {}),
-        publishedAt: new Date().toISOString(),
-        retryCount: job.retryCount,
-        dryRun
-      },
-      ['error', 'errorCode', 'nextRetryAt']
-    );
-    await refreshPostStatus(post._id as Types.ObjectId);
-    logger.info({jobId: job._id.toString(), platform: job.platform, dryRun}, 'Social post published');
-    await afterFinalOutcome(post, job.platform, false);
-    return {status: 'completed'};
+    result = mode === 'live' ? await publishLive(job, post, content) : await simulate(job.platform);
   } catch (error) {
     const providerError =
       error instanceof ProviderError
@@ -303,6 +274,38 @@ export async function runPublishingJob(jobId: string): Promise<{status: string}>
     if (!canRetry) await afterFinalOutcome(post, job.platform, true);
     return {status: canRetry ? 'retrying' : 'failed'};
   }
+
+  await PublishingJobModel.updateOne(
+    {_id: job._id},
+    {
+      $set: {
+        status: 'completed',
+        completedAt: new Date(),
+        error: null,
+        errorCode: null,
+        dryRun,
+        publishResult: result
+      }
+    }
+  ).exec();
+  await setTarget(
+    post,
+    job.platform,
+    {
+      status: 'posted',
+      externalPostId: result.externalPostId,
+      platformPostId: result.externalPostId,
+      ...(result.publishedUrl ? {publishedUrl: result.publishedUrl} : {}),
+      publishedAt: new Date().toISOString(),
+      retryCount: job.retryCount,
+      dryRun
+    },
+    ['error', 'errorCode', 'nextRetryAt']
+  );
+  await refreshPostStatus(post._id as Types.ObjectId);
+  logger.info({jobId: job._id.toString(), platform: job.platform, dryRun}, 'Social post published');
+  await afterFinalOutcome(post, job.platform, false);
+  return {status: 'completed'};
 }
 
 /** Fails jobs whose run was cut off mid-publish, so a person checks the platform before retrying. */

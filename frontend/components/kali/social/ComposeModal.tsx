@@ -19,6 +19,7 @@ import PlatformIcon from './PlatformIcon'
 import LinkEmbed from '../shared/LinkEmbed'
 import LinkCard from '../shared/LinkCard'
 import { findFirstPreview, parseLinkLine } from '@/lib/kali/utils/embed'
+import { SCHEDULE_RESULT_EVENT, type ScheduleResultEventDetail } from '@/lib/kali/api/social-posts'
 
 const ALL_PLATFORMS: Platform[] = ['youtube', 'facebook', 'tiktok', 'linkedin']
 
@@ -115,7 +116,7 @@ export default function ComposeModal({ post, initialDate, initialTime, initialCa
   initialCardId?: string
   onClose: () => void
 }) {
-  const { addSocialPost, updateSocialPost, removeMediaFromPost, scheduleSocialPost } = useStore()
+  const { addSocialPost, updateSocialPost, removeMediaFromPost } = useStore()
   const dialogRef = useRef<HTMLDivElement>(null)
   // Escape is handled below (it asks before discarding edits).
   useDialogFocus(dialogRef, true)
@@ -294,7 +295,7 @@ export default function ComposeModal({ post, initialDate, initialTime, initialCa
       cardId: isEditing ? post?.cardId : initialCardId,
       scheduledDate: status === 'scheduled' ? scheduledDate || undefined : undefined,
       scheduledTime: status === 'scheduled' ? scheduledTime || undefined : undefined,
-      scheduledAt: status === 'scheduled' && scheduledDate ? undefined : undefined,
+      scheduledAt: undefined,
       timezone: status === 'scheduled' ? timezone : undefined,
       status,
       repeat,
@@ -323,28 +324,22 @@ export default function ComposeModal({ post, initialDate, initialTime, initialCa
     setShowPreview(true)
     setScheduleResult(null)
 
+    // Saving as "scheduled" already queues the post (useSocialPosts.queueFromSave); wait for
+    // that result instead of sending a second /schedule that races it.
     const postData = buildPostData('scheduled')
-    let id: string
-    if (isEditing && post) {
-      updateSocialPost(post.id, postData)
-      id = post.id
-    } else {
-      const created = addSocialPost(postData)
-      id = created.id
-    }
-
-    const result = await scheduleSocialPost(id, {
-      scheduledDate,
-      scheduledTime: scheduledTime || undefined,
-      timezone,
-      repeat,
-      repeatUntil: repeat !== 'none' && repeatUntil ? repeatUntil : undefined,
+    const id = isEditing && post ? post.id : addSocialPost(postData).id
+    const result = new Promise<ScheduleResultEventDetail>((resolve) => {
+      const onResult = (event: Event) => {
+        const detail = (event as CustomEvent<ScheduleResultEventDetail>).detail
+        if (detail.postId !== id) return
+        window.removeEventListener(SCHEDULE_RESULT_EVENT, onResult)
+        resolve(detail)
+      }
+      window.addEventListener(SCHEDULE_RESULT_EVENT, onResult)
     })
-    setScheduleResult(result)
+    if (isEditing && post) updateSocialPost(post.id, postData)
+    setScheduleResult(await result)
     setScheduling('done')
-    if (result.ok) {
-      // Keep modal open to show success + preview.
-    }
   }
 
   return (

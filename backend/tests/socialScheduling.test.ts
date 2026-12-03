@@ -483,6 +483,59 @@ describe('scheduling and publishing (dry run)', () => {
     expect(result.processed).toBe(3);
     expect(await PublishingJobModel.countDocuments({status: 'completed'})).toBe(3);
   });
+
+  it('re-scheduling a partly published post queues only the platforms not yet posted', async () => {
+    const owner = await member();
+    const api = as(owner.userId);
+    await api.post('/api/social-accounts/connect/linkedin', {demo: true});
+    await SocialAccountModel.create({
+      workspaceId: owner.workspaceId,
+      platform: 'facebook',
+      platformAccountId: 'page-1',
+      accountType: 'page',
+      accountName: 'Page',
+      accessTokenEnc: 'unused',
+      demo: true,
+      connectedBy: owner.userId
+    });
+    await api.post('/api/social-posts', draft('again', ['linkedin', 'facebook']));
+    await api.post('/api/social-posts/again/schedule', {scheduledDate: '2020-01-01'});
+    await publishDueJobs();
+    await SocialPostModel.updateOne({id: 'again', 'platforms.platform': 'facebook'}, {$set: {'platforms.$.status': 'failed'}});
+
+    const res = await api.post('/api/social-posts/again/schedule', {scheduledDate: '2030-01-01'});
+    expect(res.status).toBe(200);
+    expect(res.body.jobsCreated).toHaveLength(1);
+    const queued = await PublishingJobModel.find({socialPostId: 'again', status: 'queued'});
+    expect(queued.map(j => j.platform)).toEqual(['facebook']);
+    const linkedin = res.body.post.platforms.find((t: {platform: string}) => t.platform === 'linkedin');
+    expect(linkedin.status).toBe('posted');
+  });
+
+  it('does not re-queue a post the platform accepted when saving the result fails', async () => {
+    const owner = await member();
+    const api = as(owner.userId);
+    await api.post('/api/social-accounts/connect/linkedin', {demo: true});
+    await api.post('/api/social-posts', draft('saved', ['linkedin']));
+    await api.post('/api/social-posts/saved/schedule', {scheduledDate: '2020-01-01'});
+    const job = await PublishingJobModel.findOne({socialPostId: 'saved'});
+
+    const real = PublishingJobModel.updateOne.bind(PublishingJobModel);
+    const spy = jest.spyOn(PublishingJobModel, 'updateOne').mockImplementation(((
+      filter: object,
+      update: {$set?: {status?: string}}
+    ) =>
+      update?.$set?.status === 'completed'
+        ? {exec: () => Promise.reject(new Error('write failed'))}
+        : real(filter, update)) as never);
+    try {
+      await expect(runPublishingJob(job!._id.toString())).rejects.toThrow('write failed');
+    } finally {
+      spy.mockRestore();
+    }
+    // Left "publishing" for the stale-job sweep to flag, never queued to post again.
+    expect((await PublishingJobModel.findById(job!._id))?.status).toBe('publishing');
+  });
 });
 
 describe('platform requests', () => {

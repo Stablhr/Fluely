@@ -18,6 +18,12 @@ import type { SocialPost, SocialPostPlatform, SocialMediaAttachment, SocialAnaly
 
 type AnyRecord = Record<string, unknown>
 
+const reportSchedule = (detail: ScheduleResultEventDetail) =>
+  window.dispatchEvent(new CustomEvent(SCHEDULE_RESULT_EVENT, { detail }))
+/** A save meant to schedule failed: listeners (planner, compose modal) wait on a result, so send one. */
+const reportScheduleFailure = (postId: string, err: unknown) =>
+  reportSchedule({ postId, ok: false, errors: [err instanceof Error ? err.message : 'Failed to schedule'] })
+
 function toSocialPost(raw: AnyRecord): SocialPost {
   const id = (raw.id as string) ?? (raw._id as string) ?? ''
   const scheduledAt = raw.scheduledAt ? new Date(raw.scheduledAt as string).toISOString() : undefined
@@ -134,8 +140,7 @@ export function useSocialPosts() {
    * through SCHEDULE_RESULT_EVENT.
    */
   const queueFromSave = useCallback(async (post: SocialPost, serverStatus: SocialPost['status']) => {
-    const report = (detail: ScheduleResultEventDetail) =>
-      window.dispatchEvent(new CustomEvent(SCHEDULE_RESULT_EVENT, { detail }))
+    const report = reportSchedule
     if (!post.scheduledDate) {
       mutate((prev) => prev.map((p) => (p.id === post.id ? { ...p, status: serverStatus } : p)))
       report({ postId: post.id, ok: false, errors: ['Pick a date to schedule this post'] })
@@ -174,7 +179,8 @@ export function useSocialPosts() {
         mutate((prev) => prev.map((p) => (p.id === optimistic.id ? toSocialPost(created as unknown as AnyRecord) : p)))
       }
       return created
-    } catch {
+    } catch (err) {
+      if (optimistic.status === 'scheduled') reportScheduleFailure(optimistic.id, err)
       setIsOnline(false)
       return optimistic
     }
@@ -191,7 +197,8 @@ export function useSocialPosts() {
     try {
       const saved = await socialPostsApi.update(id, wantsSchedule ? rest : patch)
       if (wantsSchedule) await queueFromSave({ ...before, ...patch, id } as SocialPost, saved.status)
-    } catch {
+    } catch (err) {
+      if (wantsSchedule) reportScheduleFailure(id, err)
       setIsOnline(false)
     }
   }, [mutate, queueFromSave])
@@ -441,25 +448,6 @@ export function useSocialPosts() {
     return () => window.clearInterval(timer)
   }, [refreshPost, refreshJobs])
 
-  const schedulePost = useCallback(async (
-    id: string,
-    input: { scheduledDate: string; scheduledTime?: string; timezone?: string; repeat?: SocialPost['repeat']; repeatUntil?: string },
-  ): Promise<{ ok: boolean; errors?: string[] }> => {
-    // Optimistic: mark local as scheduled so the UI reflects intent immediately.
-    applyPost(id, { status: 'scheduled' })
-    try {
-      const result = await socialPostsApi.schedule(id, input)
-      mutate((prev) => prev.map((p) => (p.id === id ? toSocialPost(result.post as unknown as AnyRecord) : p)))
-      refreshJobs(id)
-      // Surface validation errors even when the server still schedules.
-      const invalid = result.validation?.filter((v) => !v.valid) ?? []
-      return { ok: invalid.length === 0, errors: invalid.flatMap((v) => v.errors) }
-    } catch (err) {
-      setIsOnline(false)
-      return { ok: false, errors: [err instanceof Error ? err.message : 'Failed to schedule'] }
-    }
-  }, [applyPost, mutate, refreshJobs])
-
   const cancelPost = useCallback(async (id: string, platform?: Platform): Promise<boolean> => {
     if (platform) {
       applyPost(id, {}, platform, { status: 'cancelled' })
@@ -515,7 +503,6 @@ export function useSocialPosts() {
     jobs,
     refreshJobs,
     refreshPost,
-    schedulePost,
     cancelPost,
     retryPost,
   }
