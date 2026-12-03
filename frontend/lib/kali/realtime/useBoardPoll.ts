@@ -121,7 +121,11 @@ export function useBoardPoll(
 
     void pollOnce();
 
-    timerRef.current = setInterval(pollOnce, POLL_INTERVAL_MS);
+    // Hidden tabs skip ticks (the visibility listener catches up on return), so a tab left
+    // open overnight does not send ~10k polls.
+    timerRef.current = setInterval(() => {
+      if (!document.hidden) void pollOnce();
+    }, POLL_INTERVAL_MS);
 
     const onVisibilityChange = () => {
       if (!document.hidden) void pollOnce();
