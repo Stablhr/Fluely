@@ -19,7 +19,8 @@ interface FilterPanelProps {
 }
 
 export default function FilterPanel({ board, filter, onChange, open, onClose }: FilterPanelProps) {
-  const { members } = useStore()
+  // Board roster (owner + collaborators), the same ids CardMembers assigns.
+  const members = useStore().getBoardMembers(board.id)
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
