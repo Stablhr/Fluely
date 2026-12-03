@@ -9,6 +9,7 @@ import { formatSize } from '@/lib/kali/utils/format'
 import { getFriendlyErrorMessage } from '@/lib/api/getFriendlyErrorMessage'
 import { deleteMedia, uploadMediaFile } from '@/lib/api/mediaApi'
 import SectionLabel from '../shared/SectionLabel'
+import VideoThumb from '../shared/VideoThumb'
 
 /**
  * Mirrors the backend's `MEDIA_MAX_FILE_SIZE_MB` default. The server rejects
@@ -117,13 +118,14 @@ export default function CardAttachments({
                 />
               </button>
             ) : attachment.type === 'video' ? (
-              <video
-                src={attachment.dataUrl}
-                className="h-11 w-11 shrink-0 rounded-md bg-black object-cover"
-                muted
-                playsInline
-                preload="metadata"
-              />
+              <button
+                type="button"
+                onClick={(e) => onViewImage?.(attachment, e.currentTarget)}
+                className="h-11 w-11 shrink-0 overflow-hidden rounded-md transition-transform duration-150 hover:scale-[1.03] focus:outline-none focus:ring-2 focus:ring-primary"
+                aria-label={`Play ${attachment.name}`}
+              >
+                <VideoThumb url={attachment.dataUrl} className="h-full w-full" playSize={12} />
+              </button>
             ) : (
               <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-md bg-surface-elevated text-text-secondary">
                 <FileText size={16} />
