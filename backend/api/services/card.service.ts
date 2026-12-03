@@ -173,6 +173,66 @@ type IncomingComment = NonNullable<CardInput['comments']>[number];
  * comments missing from the write are kept unless the board owner removed them.
  * Reactions are only ever written by the reactions endpoint.
  */
+const MENTION_TOKEN = /@\[([0-9a-fA-F]{24})(?:\|[^\]]*)?\]/g;
+const mentionedIds = (text: string) => new Set([...text.matchAll(MENTION_TOKEN)].map(m => m[1]));
+
+/**
+ * Brings @mention rows and notifications in line with a comment change. Compares the
+ * stored comments before and after the write (not what the client sent), so a stale
+ * client cannot drop someone else's mentions or announce text that was never saved.
+ */
+async function syncCommentMentions(
+  actor: Actor,
+  board: BoardDocument,
+  cardId: string,
+  beforeComments: CardComment[],
+  afterComments: CardComment[]
+) {
+  const cardObjectId = new Types.ObjectId(cardId);
+  const beforeById = new Map(beforeComments.map(c => [c.id, c]));
+  const afterIds = new Set(afterComments.map(c => c.id));
+
+  for (const oldComment of beforeComments) {
+    if (afterIds.has(oldComment.id)) continue;
+    await notificationRepository.deleteMentionsForComment(cardObjectId, oldComment.id);
+    await mentionRepository.deleteByComment(cardObjectId, oldComment.id);
+  }
+
+  for (const comment of afterComments) {
+    const oldComment = beforeById.get(comment.id);
+    if (oldComment && oldComment.text === comment.text) continue;
+
+    const previously = oldComment ? mentionedIds(oldComment.text) : new Set<string>();
+    const author = (comment.authorId ?? actor.actorId).toString();
+    const newlyMentioned: string[] = [];
+    for (const userId of mentionedIds(comment.text)) {
+      if (userId === author || previously.has(userId)) continue;
+      // The server, not the client, decides who is a board member.
+      if (await boardMemberService.isMember(board, userId)) newlyMentioned.push(userId);
+    }
+    if (newlyMentioned.length === 0) continue;
+
+    for (const userId of newlyMentioned) {
+      await mentionRepository.upsert({
+        boardId: board._id,
+        cardId: cardObjectId,
+        commentId: comment.id,
+        mentionedUserId: new Types.ObjectId(userId),
+        mentionedBy: actor.actorId
+      });
+    }
+    await notificationService.notifyMention({
+      mentionedUserIds: newlyMentioned,
+      actorId: actor.actorId,
+      boardId: board._id,
+      cardId: cardObjectId,
+      commentId: comment.id,
+      snippet: comment.text.replace(MENTION_TOKEN, '@user').slice(0, 100),
+      boardName: board.name
+    });
+  }
+}
+
 function mergeComments(
   actor: Actor,
   board: BoardDocument,
@@ -524,94 +584,6 @@ export const cardService = {
       await cardRepository.update(cardId, board._id, patch, session);
       const updated = await requireCardForBoard(cardId, board._id, session);
 
-      // @mentions: when a comment is saved, notify newly-mentioned board
-      // members. The client sends the comment text with `@[userId]` tokens; the
-      // server is the source of truth for who is actually a board member, so
-      // every mentioned id is validated against the roster here.
-      if (input.comments !== undefined) {
-        const beforeComments = before.comments ?? [];
-        const afterComments = input.comments ?? [];
-        const beforeById = new Map(beforeComments.map(c => [c.id, c]));
-        const afterIds = new Set(afterComments.map(c => c.id));
-
-        // Comments that disappeared: drop their unread mention notifications.
-        for (const oldComment of beforeComments) {
-          if (!afterIds.has(oldComment.id)) {
-            await notificationRepository.deleteMentionsForComment(
-              new Types.ObjectId(cardId),
-              oldComment.id
-            );
-            await mentionRepository.deleteByComment(
-              new Types.ObjectId(cardId),
-              oldComment.id
-            );
-          }
-        }
-
-        const list = await listRepository.findByIdForBoard(
-          updated.listId.toString(),
-          board._id,
-          session
-        );
-        const listName = list?.name ?? '';
-        const cardTitle = updated.title;
-
-        for (const comment of afterComments) {
-          const oldComment = beforeById.get(comment.id);
-          const textChanged = !oldComment || oldComment.text !== comment.text;
-          if (!textChanged) continue;
-
-          const mentioned = new Set<string>();
-          const matches = comment.text.matchAll(/@\[([0-9a-fA-F]{24})(?:\|[^\]]*)?\]/g);
-          for (const match of matches) mentioned.add(match[1]);
-
-          if (mentioned.size === 0) continue;
-
-          // Only notify users who are currently board members; discard the rest.
-          const validMentioned: string[] = [];
-          for (const userId of mentioned) {
-            if (userId === (comment.authorId ?? actor.actorId.toString())) continue;
-            if (await boardMemberService.isMember(board, userId)) {
-              validMentioned.push(userId);
-            }
-          }
-          if (validMentioned.length === 0) continue;
-
-          // Newly mentioned = those not already in the before comment.
-          const previouslyMentioned = new Set<string>();
-          if (oldComment) {
-            for (const m of oldComment.text.matchAll(/@\[([0-9a-fA-F]{24})(?:\|[^\]]*)?\]/g)) {
-              previouslyMentioned.add(m[1]);
-            }
-          }
-          const newlyMentioned = validMentioned.filter(id => !previouslyMentioned.has(id));
-          if (newlyMentioned.length === 0) continue;
-
-          // Persist mention rows (idempotent).
-          for (const userId of newlyMentioned) {
-            await mentionRepository.upsert({
-              boardId: board._id,
-              cardId: new Types.ObjectId(cardId),
-              commentId: comment.id,
-              mentionedUserId: new Types.ObjectId(userId),
-              mentionedBy: actor.actorId
-            });
-          }
-
-          // Create notifications.
-          const snippet = comment.text.replace(/@\[[0-9a-fA-F]{24}(?:\|[^\]]*)?\]/g, '@user').slice(0, 100);
-          await notificationService.notifyMention({
-            mentionedUserIds: newlyMentioned,
-            actorId: actor.actorId,
-            boardId: board._id,
-            cardId: new Types.ObjectId(cardId),
-            commentId: comment.id,
-            snippet,
-            boardName: board.name
-          });
-        }
-      }
-
       const actionType = actionTypeForCardPatch(patch);
       const metadata: Record<string, unknown> = {
         fields: Object.keys(patch),
@@ -640,8 +612,14 @@ export const cardService = {
         revision
       });
 
-      return {updated, revision, activity};
+      return {before, updated, revision, activity};
     });
+
+    // After the commit: mention rows, notifications and emails must not hold the board's
+    // transaction open, run twice on a retry, or outlive an aborted write.
+    if (input.comments !== undefined) {
+      await syncCommentMentions(actor, board, cardId, result.before.comments ?? [], result.updated.comments ?? []);
+    }
 
     const body = {card: await serializeCard(result.updated), revision: result.revision};
     return body;

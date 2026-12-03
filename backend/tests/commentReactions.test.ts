@@ -26,6 +26,7 @@ import {BoardCollaboratorModel} from '../api/models/BoardCollaborator.model';
 import {ListModel} from '../api/models/List.model';
 import {CardModel} from '../api/models/Card.model';
 import {MediaAttachmentModel} from '../api/models/MediaAttachment.model';
+import {NotificationModel} from '../api/models/Notification.model';
 
 jest.setTimeout(30_000);
 
@@ -598,5 +599,49 @@ describe('claiming old anonymous reactions', () => {
       {cardId: card._id.toString(), commentId: 'comment-1', emoji: THUMBS}
     ]);
     expectError(res, 403, 'FORBIDDEN');
+  });
+});
+
+describe('mentions follow the comments that were saved', () => {
+  function patchCard(userId: Types.ObjectId, boardId: Types.ObjectId, cardId: Types.ObjectId, body: object) {
+    const session = sessionFor(userId);
+    return request(app)
+      .patch(`/api/boards/${boardId.toString()}/cards/${cardId.toString()}`)
+      .set('Cookie', session.cookie)
+      .set('X-CSRF-Token', session.csrf)
+      .send(body);
+  }
+
+  it('keeps a mention a stale client left out, and ignores text it may not edit', async () => {
+    const {owner, board, card} = await setup();
+    const editor = await createUser();
+    const mentioned = await createUser();
+    await addCollaborator(board._id, editor._id, owner._id, 'editor');
+    await addCollaborator(board._id, mentioned._id, owner._id, 'editor');
+
+    // The owner mentions someone in a new comment.
+    const ownerComment = {id: 'comment-2', authorId: owner._id.toString(), text: `ping @[${mentioned._id}]`};
+    let res = await patchCard(owner._id, board._id, card._id, {
+      comments: [{id: 'comment-1', authorId: owner._id.toString(), text: 'Looks good'}, ownerComment]
+    });
+    expect(res.status).toBe(200);
+    expect(await NotificationModel.countDocuments({userId: mentioned._id, type: 'mention'})).toBe(1);
+
+    // An editor whose list predates comment-2 saves a reply: comment-2 is kept, so is its mention.
+    res = await patchCard(editor._id, board._id, card._id, {
+      comments: [
+        {id: 'comment-1', authorId: owner._id.toString(), text: 'Looks good'},
+        {id: 'comment-3', authorId: editor._id.toString(), text: 'Agreed'}
+      ]
+    });
+    expect(res.status).toBe(200);
+    expect(await NotificationModel.countDocuments({userId: mentioned._id, type: 'mention'})).toBe(1);
+
+    // The editor rewrites the owner's comment to mention the owner: not saved, so nobody is told.
+    res = await patchCard(editor._id, board._id, card._id, {
+      comments: [{id: 'comment-1', authorId: owner._id.toString(), text: `@[${owner._id}] click this`}]
+    });
+    expect(res.status).toBe(200);
+    expect(await NotificationModel.countDocuments({userId: owner._id, type: 'mention'})).toBe(0);
   });
 });
