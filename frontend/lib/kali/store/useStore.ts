@@ -10,9 +10,6 @@ import type {
   List,
   Member,
   SocialPost,
-  SocialPostPlatform,
-  SocialMediaAttachment,
-  SocialAnalytics,
   PublishingJob,
   Platform,
   Visibility,
@@ -107,7 +104,6 @@ export interface Store {
     previous?: { listId: string; index: number };
   }>;
   addActivity: (cardId: string, text: string) => void;
-  addBoardActivity: (boardId: string, text: string) => void;
   setBoardSettings: (
     boardId: string,
     patch: Partial<Board["settings"]>,
@@ -238,44 +234,11 @@ export interface Store {
   ) => SocialPost;
   updateSocialPost: (id: string, patch: Partial<SocialPost>) => void;
   deleteSocialPost: (id: string) => void;
-  duplicateSocialPost: (id: string) => SocialPost | null;
-  moveSocialPost: (id: string, newDate: string, newTime?: string) => void;
-  scheduleSocialPost: (
-    id: string,
-    input: {
-      scheduledDate: string;
-      scheduledTime?: string;
-      timezone?: string;
-      repeat?: SocialPost["repeat"];
-      repeatUntil?: string;
-    },
-  ) => Promise<{ ok: boolean; errors?: string[] }>;
   cancelSocialPost: (id: string, platform?: Platform) => Promise<boolean>;
   retrySocialPost: (id: string, platform?: Platform) => Promise<boolean>;
   refreshSocialJobs: (postId?: string) => Promise<void>;
   refreshSocialPost: (postId: string) => Promise<SocialPost | null>;
-  getSocialPostsByDate: (date: string) => SocialPost[];
-  getSocialPostsByPlatform: (platform: Platform) => SocialPost[];
-  getSocialPostsByStatus: (status: SocialPost["status"]) => SocialPost[];
-  getSocialPostsByCard: (cardId: string) => SocialPost[];
-  getUnscheduledPosts: () => SocialPost[];
-  addPlatformToPost: (postId: string, platform: Platform) => void;
-  removePlatformFromPost: (postId: string, platform: Platform) => void;
-  updatePostPlatform: (
-    postId: string,
-    platform: Platform,
-    patch: Partial<SocialPostPlatform>,
-  ) => void;
-  addMediaToPost: (
-    postId: string,
-    media: Omit<SocialMediaAttachment, "id">,
-  ) => void;
   removeMediaFromPost: (postId: string, mediaId: string) => void;
-  updatePostAnalytics: (
-    postId: string,
-    platform: Platform,
-    analytics: SocialAnalytics,
-  ) => void;
 }
 
 export const StoreContext = createContext<Store | null>(null);

@@ -4,8 +4,19 @@
  * Every template (invitations, mentions, password reset) renders through
  * `renderEmailLayout` so the chrome -- logo, palette, footer, dark-mode-safe
  * inline CSS -- stays consistent. The body is supplied as already-escaped
- * HTML fragments; callers are responsible for escaping user-controlled values.
+ * HTML fragments; callers escape user-controlled values with `escapeHtml`.
+ * The title is plain text and is escaped here.
  */
+
+/** Escapes user-controlled text (names, board titles, comments) for an HTML email. */
+export function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
 
 export type EmailLayoutParams = {
   /** Page title, also used for the <title> tag. */
@@ -55,7 +66,7 @@ export function renderEmailLayout(params: EmailLayoutParams): {subject: string; 
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
-    <title>${params.title}</title>
+    <title>${escapeHtml(params.title)}</title>
   </head>
   <body style="margin:0;padding:0;background:${BRAND.ivory};font-family:Arial,Helvetica,sans-serif;">
     <div style="max-width:600px;margin:0 auto;padding:24px 16px;">
@@ -63,7 +74,7 @@ export function renderEmailLayout(params: EmailLayoutParams): {subject: string; 
         <span style="font-size:22px;font-weight:800;color:${BRAND.celticBlue};letter-spacing:-0.02em;">${appName}</span>
       </div>
       <div style="background:#ffffff;border-radius:16px;padding:28px 24px;border:1px solid #e7eaf2;">
-        <h1 style="margin:0 0 12px;font-size:20px;font-weight:700;color:#111827;line-height:1.3;">${params.title}</h1>
+        <h1 style="margin:0 0 12px;font-size:20px;font-weight:700;color:#111827;line-height:1.3;">${escapeHtml(params.title)}</h1>
         <div style="font-size:14px;color:#374151;line-height:1.6;">
           ${params.bodyHtml}
         </div>
@@ -104,10 +115,10 @@ export function renderInviteEmail(params: InviteEmailParams) {
   const title = `${params.inviterName} invited you to collaborate on "${params.boardName}" on ${params.appName ?? 'Fluely'}`;
 
   const bodyHtml = `
-    ${safeRecipient ? `<p style="margin:0 0 10px;">Hi ${safeRecipient},</p>` : ''}
+    ${safeRecipient ? `<p style="margin:0 0 10px;">Hi ${escapeHtml(safeRecipient)},</p>` : ''}
     <p style="margin:0 0 10px;">
-      <strong>${params.inviterName}</strong> invited you to join
-      <strong>${params.boardName}</strong> as an <strong>${roleLabel}</strong>.
+      <strong>${escapeHtml(params.inviterName)}</strong> invited you to join
+      <strong>${escapeHtml(params.boardName)}</strong> as an <strong>${roleLabel}</strong>.
     </p>
     <p style="margin:0 0 10px;color:#6b7280;">${roleExplanation}</p>
   `;

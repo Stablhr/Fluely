@@ -22,6 +22,9 @@ export const listRepository = {
    * without the board in the filter, an id belonging to another board would be
    * accepted by whichever board the request happened to name.
    */
+  findNamesByIds: (ids: Types.ObjectId[]) =>
+    ListModel.find({_id: {$in: ids}}, {name: 1}).lean().exec(),
+
   findByIdForBoard: (id: string, boardId: Types.ObjectId, session?: ProductSession) =>
     session
       ? ListModel.findOne({_id: id, boardId}).session(session).exec()

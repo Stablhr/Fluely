@@ -171,20 +171,22 @@ export const authService = {
     password: string;
     username: string;
   }) {
-    const [existingEmail] = await Promise.all([
-      userRepository.findByEmail(data.email)
-    ]);
-
-    if (existingEmail) {
-          throw new ApiError(409, ErrorCodes.EMAIL_EXISTS, 'Email already exists');
+    const existingEmail = await userRepository.findByEmail(data.email);
+    // Nobody proved they own an unverified address, so once its code has expired a new
+    // sign-up takes it over: a squatter cannot lock the real owner out. While the code is
+    // live it stays put, so nobody can swap the password under a sign-up in progress.
+    const codeLive = (existingEmail?.verificationExpiry?.getTime() ?? 0) > Date.now();
+    if (existingEmail && (existingEmail.isVerified || codeLive)) {
+      throw new ApiError(409, ErrorCodes.EMAIL_EXISTS, 'Email already exists');
     }
+    const reclaimed = existingEmail;
 
     try {
       const passwordHash = await bcrypt.hash(data.password, 10);
       const verificationCode = generateVerificationCode();
       const verificationExpiry = getVerificationExpiry(10);
 
-      const user = await userRepository.create({
+      const fields = {
         firstName: data.firstName,
         lastName: data.lastName,
         email: data.email,
@@ -193,7 +195,10 @@ export const authService = {
         verificationCode,
         verificationExpiry,
         isVerified: false
-      });
+      };
+      const user = reclaimed
+        ? (await userRepository.replaceUnverified(reclaimed._id, fields)) ?? reclaimed
+        : await userRepository.create(fields);
 
       const emailTpl = verificationCodeEmailTemplate({
         code: verificationCode,
@@ -209,9 +214,9 @@ export const authService = {
           html: emailTpl.html
         });
       } catch (emailError) {
-        // Without the code the account could never be verified, and a retry would
-        // hit "Email already exists". Undo it so the person can simply try again.
-        await userRepository.deleteById(user._id);
+        // Without the code the account could never be verified. Undo a new one so the
+        // person can simply try again (a reclaimed one can be signed up for again as is).
+        if (!reclaimed) await userRepository.deleteById(user._id);
         throw emailError;
       }
 
@@ -220,7 +225,7 @@ export const authService = {
       // must not fail registration: without a workspace the person simply
       // cannot use workspace visibility until they create or join one.
       try {
-        await workspaceService.provisionForUser(user._id, data.firstName);
+        if (!reclaimed) await workspaceService.provisionForUser(user._id, data.firstName);
       } catch (provisionError) {
         logger.error(
           {err: provisionError, userId: String(user._id)},
@@ -371,31 +376,25 @@ export const authService = {
       adminRepository.findByEmailOrUsername(identifier)
     ]);
 
-    const account = user || admin;
-    const userType: 'user' | 'admin' | null = user ? 'user' : admin ? 'admin' : null;
-
-    if (!account || !userType) {
-      throw new ApiError(
-        401,
-        ErrorCodes.INVALID_CREDENTIALS,
-        'Invalid email or password'
-      );
+    // Password first: "not verified" must not tell a stranger the account exists, and an
+    // unverified user row with the admin's email must not shadow the admin.
+    const candidates = [
+      ...(user ? [{account: user, userType: 'user' as const}] : []),
+      ...(admin ? [{account: admin, userType: 'admin' as const}] : [])
+    ];
+    for (const {account, userType} of candidates) {
+      if (!(await bcrypt.compare(password, account.passwordHash))) continue;
+      if (!account.isVerified) {
+        throw new ApiError(403, ErrorCodes.NOT_VERIFIED, 'Email not verified');
+      }
+      return {...issueTokens(account, userType), user: account, userType};
     }
 
-    if (!account.isVerified) {
-      throw new ApiError(403, ErrorCodes.NOT_VERIFIED, 'Email not verified');
-    }
-
-    const match = await bcrypt.compare(password, account.passwordHash);
-    if (!match) {
-      throw new ApiError(
-        401,
-        ErrorCodes.INVALID_CREDENTIALS,
-        'Invalid email or password'
-      );
-    }
-
-    return {...issueTokens(account, userType), user: account, userType};
+    throw new ApiError(
+      401,
+      ErrorCodes.INVALID_CREDENTIALS,
+      'Invalid email or password'
+    );
   },
 
   /**

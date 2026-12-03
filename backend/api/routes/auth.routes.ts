@@ -17,7 +17,8 @@ import {
   authReadLimiter,
   loginLimiter,
   passwordResetLimiter,
-  signupLimiter
+  signupLimiter,
+  emailRecipientLimiter
 } from '../middleware/rateLimit';
 import {requireAuth} from '../middleware/auth';
 import {issueCsrfToken} from '../middleware/csrf';
@@ -28,6 +29,7 @@ const router = Router();
 router.post(
   '/register',
   signupLimiter,
+  emailRecipientLimiter,
   validate(registerDto),
   authController.register
 );
@@ -35,6 +37,7 @@ router.post('/verify', signupLimiter, validate(verifyDto), authController.verify
 router.post(
   '/resend-verification',
   signupLimiter,
+  emailRecipientLimiter,
   validate(resendVerificationDto),
   authController.resendVerification
 );
@@ -44,6 +47,7 @@ router.post('/login', loginLimiter, validate(loginDto), authController.login);
 router.post(
   '/forgot-password',
   passwordResetLimiter,
+  emailRecipientLimiter,
   validate(forgotPasswordDto),
   authController.forgotPassword
 );
@@ -56,6 +60,7 @@ router.post(
 router.post(
   '/resend-reset-code',
   passwordResetLimiter,
+  emailRecipientLimiter,
   validate(resendResetCodeDto),
   authController.resendResetCode
 );

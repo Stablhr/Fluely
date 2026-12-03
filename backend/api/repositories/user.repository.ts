@@ -2,11 +2,24 @@ import {Types} from 'mongoose';
 import {UserDocument, UserModel, UserPreferences} from '../models/User.model';
 import {ProductSession} from '../utils/transaction';
 
+/**
+ * Guesses spent on the current code carry over to a new one while it is still live, so
+ * asking for codes again and again does not buy fresh guesses. Once it has expired they
+ * start again from zero.
+ */
+const attemptsAfterReissue = (kind: 'verification' | 'reset') => ({
+  $cond: [{$gt: [`$${kind}Expiry`, '$$NOW']}, {$ifNull: [`$${kind}Attempts`, 0]}, 0]
+});
+
 export const userRepository = {
   findByEmail: (email: string) =>
     UserModel.findOne({email: email.toLowerCase()}).exec(),
 
   findById: (id: string) => UserModel.findById(id).exec(),
+
+  /** Names only, for lists that show many people at once. */
+  findNamesByIds: (ids: Types.ObjectId[]) =>
+    UserModel.find({_id: {$in: ids}}, {firstName: 1, lastName: 1}).lean().exec(),
 
   listAll: () => UserModel.find({}).exec(),
 
@@ -56,10 +69,15 @@ export const userRepository = {
     UserModel.findOne({username}).exec(),
 
   setVerificationCode: (email: string, code: string, expiry: Date) =>
-    UserModel.updateOne(
-      {email: email.toLowerCase()},
-      {verificationCode: code, verificationExpiry: expiry, verificationAttempts: 0}
-    ).exec(),
+    UserModel.updateOne({email: email.toLowerCase()}, [
+      {
+        $set: {
+          verificationAttempts: attemptsAfterReissue('verification'),
+          verificationCode: code,
+          verificationExpiry: expiry
+        }
+      }
+    ]).exec(),
 
   /**
    * Spends one guess at the current code, atomically, so parallel guesses
@@ -88,9 +106,16 @@ export const userRepository = {
     ).exec(),
 
   setResetCode: (email: string, code: string, expiry: Date) =>
-    UserModel.updateOne(
-      {email: email.toLowerCase()},
-      {resetCode: code, resetExpiry: expiry, resetAttempts: 0}
+    UserModel.updateOne({email: email.toLowerCase()}, [
+      {$set: {resetAttempts: attemptsAfterReissue('reset'), resetCode: code, resetExpiry: expiry}}
+    ]).exec(),
+
+  /** Swaps an unverified account's details for a new sign-up's (see `authService.register`). */
+  replaceUnverified: (id: Types.ObjectId, fields: Record<string, unknown>) =>
+    UserModel.findOneAndUpdate(
+      {_id: id, isVerified: false},
+      {$set: {...fields, verificationAttempts: 0}, $inc: {tokenVersion: 1}},
+      {new: true}
     ).exec(),
 
   clearResetCode: (email: string) =>

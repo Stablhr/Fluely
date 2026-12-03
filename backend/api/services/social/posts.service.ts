@@ -216,7 +216,8 @@ async function scheduleInWorkspace(workspaceId: Types.ObjectId, post: SocialPost
   const toQueue: {platform: SchedulablePlatform; accountId: Types.ObjectId; idempotencyKey: string}[] = [];
 
   for (const target of post.platforms) {
-    if (!target.enabled) {
+    // Already live there: re-scheduling (say, after a caption fix) must not post it again.
+    if (!target.enabled || target.status === 'posted') {
       targets.push(target);
       continue;
     }
@@ -258,7 +259,10 @@ async function scheduleInWorkspace(workspaceId: Types.ObjectId, post: SocialPost
   post.scheduledAt = scheduledAt;
   if (input.repeat) post.repeat = input.repeat;
   if (input.repeatUntil !== undefined) post.repeatUntil = input.repeatUntil;
-  post.status = toQueue.length ? 'scheduled' : PLANNING.includes(post.status) ? post.status : 'draft';
+  const alreadyPosted = targets.some(t => t.enabled && t.status === 'posted');
+  post.status = toQueue.length
+    ? 'scheduled'
+    : PLANNING.includes(post.status) || alreadyPosted ? post.status : 'draft';
   // Saved before the jobs exist, so a job that runs at once is not overwritten by this save.
   // A request that loses a concurrent save (409) stops here, before touching any job.
   await post.save();

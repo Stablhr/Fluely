@@ -152,6 +152,20 @@ async function publishLive(job: PublishingJobDocument, post: SocialPostDocument,
   }
 }
 
+/** Loads what a claimed job publishes and marks it in progress; null when it was cancelled. */
+async function loadClaimedJob(job: PublishingJobDocument, now: Date) {
+  const post = await SocialPostModel.findOne({workspaceId: job.workspaceId, id: job.socialPostId}).exec();
+  const target = post?.platforms.find(t => t.platform === job.platform);
+  if (!post || !target || !target.enabled || target.status === 'cancelled') {
+    await PublishingJobModel.updateOne({_id: job._id}, {$set: {status: 'cancelled', completedAt: new Date()}}).exec();
+    return null;
+  }
+  await setTarget(post, job.platform, {status: 'publishing', lastAttemptAt: now.toISOString()});
+  await refreshPostStatus(post._id as Types.ObjectId);
+  const account = job.accountId ? await SocialAccountModel.findById(job.accountId).lean() : null;
+  return {post, target, account};
+}
+
 /**
  * Runs one job if it is due and not already taken. Safe to call more than
  * once for the same job (duplicate deliveries, the sweep racing QStash).
@@ -177,18 +191,20 @@ export async function runPublishingJob(jobId: string): Promise<{status: string}>
   ).exec();
   if (!job) return {status: 'taken'};
 
-  const post = await SocialPostModel.findOne({workspaceId: job.workspaceId, id: job.socialPostId}).exec();
-  const target = post?.platforms.find(t => t.platform === job.platform);
-  if (!post || !target || !target.enabled || target.status === 'cancelled') {
-    await PublishingJobModel.updateOne({_id: job._id}, {$set: {status: 'cancelled', completedAt: new Date()}}).exec();
-    return {status: 'cancelled'};
+  // Nothing has reached the platform yet: a failure here puts the job back in the queue
+  // instead of leaving it "publishing" until the stale-job sweep fails it.
+  let claimed: Awaited<ReturnType<typeof loadClaimedJob>>;
+  try {
+    claimed = await loadClaimedJob(job, now);
+  } catch (error) {
+    await PublishingJobModel.updateOne(
+      {_id: job._id, status: 'publishing'},
+      {$set: {status: 'queued', lockedAt: null}}
+    ).exec();
+    throw error;
   }
-
-  await setTarget(post, job.platform, {status: 'publishing', lastAttemptAt: now.toISOString()});
-  await refreshPostStatus(post._id as Types.ObjectId);
-
-  // Reminder accounts: nothing to publish. Hand it to the person.
-  const account = job.accountId ? await SocialAccountModel.findById(job.accountId).lean() : null;
+  if (!claimed) return {status: 'cancelled'};
+  const {post, target, account} = claimed;
   if (account?.accountType === REMINDER_ACCOUNT_TYPE) {
     await PublishingJobModel.updateOne(
       {_id: job._id},
@@ -203,46 +219,17 @@ export async function runPublishingJob(jobId: string): Promise<{status: string}>
 
   const content = contentFor(post, target);
   const mode = platformMode(job.platform);
+  const dryRun = mode !== 'live';
+  let result: PublishResult;
+  // Only the platform call is retried. A database error after the platform accepted the post
+  // must not re-queue it, or the post goes out twice.
   try {
     const problems = validateContent(job.platform, content);
     if (problems.length) throw new ProviderError(problems.join('. '), 'INVALID_CONTENT', false);
     if (mode === 'disabled') {
       throw new ProviderError(`${PLATFORM_LABELS[job.platform]} is turned off`, 'PLATFORM_DISABLED', false);
     }
-    const result = mode === 'live' ? await publishLive(job, post, content) : await simulate(job.platform);
-    const dryRun = mode !== 'live';
-
-    await PublishingJobModel.updateOne(
-      {_id: job._id},
-      {
-        $set: {
-          status: 'completed',
-          completedAt: new Date(),
-          error: null,
-          errorCode: null,
-          dryRun,
-          publishResult: result
-        }
-      }
-    ).exec();
-    await setTarget(
-      post,
-      job.platform,
-      {
-        status: 'posted',
-        externalPostId: result.externalPostId,
-        platformPostId: result.externalPostId,
-        ...(result.publishedUrl ? {publishedUrl: result.publishedUrl} : {}),
-        publishedAt: new Date().toISOString(),
-        retryCount: job.retryCount,
-        dryRun
-      },
-      ['error', 'errorCode', 'nextRetryAt']
-    );
-    await refreshPostStatus(post._id as Types.ObjectId);
-    logger.info({jobId: job._id.toString(), platform: job.platform, dryRun}, 'Social post published');
-    await afterFinalOutcome(post, job.platform, false);
-    return {status: 'completed'};
+    result = mode === 'live' ? await publishLive(job, post, content) : await simulate(job.platform);
   } catch (error) {
     const providerError =
       error instanceof ProviderError
@@ -303,10 +290,42 @@ export async function runPublishingJob(jobId: string): Promise<{status: string}>
     if (!canRetry) await afterFinalOutcome(post, job.platform, true);
     return {status: canRetry ? 'retrying' : 'failed'};
   }
+
+  await PublishingJobModel.updateOne(
+    {_id: job._id},
+    {
+      $set: {
+        status: 'completed',
+        completedAt: new Date(),
+        error: null,
+        errorCode: null,
+        dryRun,
+        publishResult: result
+      }
+    }
+  ).exec();
+  await setTarget(
+    post,
+    job.platform,
+    {
+      status: 'posted',
+      externalPostId: result.externalPostId,
+      platformPostId: result.externalPostId,
+      ...(result.publishedUrl ? {publishedUrl: result.publishedUrl} : {}),
+      publishedAt: new Date().toISOString(),
+      retryCount: job.retryCount,
+      dryRun
+    },
+    ['error', 'errorCode', 'nextRetryAt']
+  );
+  await refreshPostStatus(post._id as Types.ObjectId);
+  logger.info({jobId: job._id.toString(), platform: job.platform, dryRun}, 'Social post published');
+  await afterFinalOutcome(post, job.platform, false);
+  return {status: 'completed'};
 }
 
 /** Fails jobs whose run was cut off mid-publish, so a person checks the platform before retrying. */
-async function failStaleJobs(): Promise<void> {
+export async function failStaleJobs(): Promise<void> {
   const cutoff = new Date(Date.now() - STALE_LOCK_MS);
   const stale = await PublishingJobModel.find({status: 'publishing', lockedAt: {$lt: cutoff}}).exec();
   for (const job of stale) {

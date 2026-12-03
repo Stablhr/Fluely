@@ -9,7 +9,8 @@ import {
   socialAccountService
 } from '../services/social/accounts.service';
 import {socialPostService} from '../services/social/posts.service';
-import {publishDueJobs, runPublishingJob} from '../services/social/publisher.service';
+import {failStaleJobs, publishDueJobs, runPublishingJob} from '../services/social/publisher.service';
+import {isCronRequest} from './cron.controller';
 import {verifyQstashSignature} from '../services/social/qstash';
 import {actorFromRequest} from '../utils/actor';
 import {ApiError} from '../utils/error';
@@ -132,16 +133,14 @@ export const socialPublishController = {
     } catch {
       throw new ApiError(400, ErrorCodes.VALIDATION_ERROR, 'Invalid body');
     }
+    // A run cut off by a timeout is reported within minutes, not at the next daily sweep.
+    await failStaleJobs();
     res.status(200).json(await runPublishingJob(jobId));
   }),
 
   /** Safety-net sweep, called by a cron with `Authorization: Bearer <CRON_SECRET>`. */
   publishDue: wrap(async (req, res) => {
-    // Open only in local development, where no secret is set.
-    const allowed = env.CRON_SECRET
-      ? req.headers.authorization === `Bearer ${env.CRON_SECRET}`
-      : env.NODE_ENV !== 'production';
-    if (!allowed) {
+    if (!isCronRequest(req)) {
       throw new ApiError(401, ErrorCodes.UNAUTHORIZED, 'Invalid cron secret');
     }
     res.status(200).json({success: true, ...(await publishDueJobs())});

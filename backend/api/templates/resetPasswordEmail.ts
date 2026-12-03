@@ -1,3 +1,5 @@
+import {escapeHtml} from './boardInvitationEmail';
+
 type ResetPasswordEmailParams = {
   appName?: string;
   code: string;
@@ -34,7 +36,7 @@ export function resetPasswordEmailTemplate({
       <div style="background:#ffffff;border-radius:14px;padding:24px;border:1px solid #e7eaf2;">
         <div style="font-size:18px;font-weight:700;color:#111827;">${appName}</div>
         <div style="margin-top:12px;font-size:14px;color:#374151;line-height:1.5;">
-          ${safeRecipient ? `Hi ${safeRecipient},` : 'Hi,'}
+          ${safeRecipient ? `Hi ${escapeHtml(safeRecipient)},` : 'Hi,'}
         </div>
         <div style="margin-top:10px;font-size:14px;color:#374151;line-height:1.5;">
           We received a request to reset your ${appName} account password. Use the code below to proceed:

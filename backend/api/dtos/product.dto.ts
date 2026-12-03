@@ -84,7 +84,6 @@ export const boardCreateSchema = z.object({
 export const boardPatchSchema = z.object({
   name: requiredText(120).optional(),
   description: text(5000).optional(),
-  visibility: z.enum(['private', 'workspace', 'public']).optional(),
   background: boardBackground.optional(),
   backgroundMediaId: objectId.nullable().optional(),
   settings: z.object({

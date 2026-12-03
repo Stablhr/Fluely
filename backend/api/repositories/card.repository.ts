@@ -34,6 +34,10 @@ export const cardRepository = {
       ? CardModel.findOne({_id: id, boardId}).session(session).exec()
       : CardModel.findOne({_id: id, boardId}).exec(),
 
+  /** Titles and lists of many cards, for notification lists. */
+  findSummariesByIds: (ids: Types.ObjectId[]) =>
+    CardModel.find({_id: {$in: ids}}, {boardId: 1, listId: 1, title: 1}).lean().exec(),
+
   findByListForBoard: (listId: Types.ObjectId, boardId: Types.ObjectId) =>
     CardModel.find({listId, boardId, archived: false}).sort({createdAt: 1}).exec(),
 

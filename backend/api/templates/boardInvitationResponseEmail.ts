@@ -1,3 +1,5 @@
+import {escapeHtml} from './boardInvitationEmail';
+
 type BoardInvitationResponseEmailParams = {
   appName?: string;
   recipientName?: string;
@@ -31,18 +33,18 @@ export function boardInvitationResponseEmailTemplate({
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>${title}</title>
+    <title>${escapeHtml(title)}</title>
   </head>
   <body style="margin:0;padding:0;background:#f5f7fb;font-family:Arial,Helvetica,sans-serif;">
     <div style="max-width:520px;margin:0 auto;padding:24px;">
       <div style="background:#ffffff;border-radius:14px;padding:24;border:1px solid #e7eaf2;">
         <div style="font-size:18px;font-weight:700;color:#111827;">${appName}</div>
         <div style="margin-top:12px;font-size:14px;color:#374151;line-height:1.5;">
-          ${safeRecipient ? `Hi ${safeRecipient},` : 'Hi,'}
+          ${safeRecipient ? `Hi ${escapeHtml(safeRecipient)},` : 'Hi,'}
         </div>
         <div style="margin-top:10px;font-size:14px;color:#374151;line-height:1.5;">
-          <strong>${inviteeName}</strong> ${verb} your invitation to collaborate on
-          <strong>${boardName}</strong>.
+          <strong>${escapeHtml(inviteeName)}</strong> ${verb} your invitation to collaborate on
+          <strong>${escapeHtml(boardName)}</strong>.
         </div>
 
         <div style="margin-top:10px;font-size:14px;color:#374151;line-height:1.5;">

@@ -274,6 +274,8 @@ export async function updateBoardOnServer(
     labels?: { id: string; name: string; color: string }[];
     listOrder?: string[];
     archivedAt?: string | null;
+    /** Owner only. */
+    settings?: { commentPermission?: CommentPermission; selfJoin?: boolean };
   },
   expectedRevision?: number | null,
 ): Promise<BoardDto> {

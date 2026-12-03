@@ -26,6 +26,7 @@ import {BoardCollaboratorModel} from '../api/models/BoardCollaborator.model';
 import {ListModel} from '../api/models/List.model';
 import {CardModel} from '../api/models/Card.model';
 import {MediaAttachmentModel} from '../api/models/MediaAttachment.model';
+import {NotificationModel} from '../api/models/Notification.model';
 
 jest.setTimeout(30_000);
 
@@ -598,5 +599,99 @@ describe('claiming old anonymous reactions', () => {
       {cardId: card._id.toString(), commentId: 'comment-1', emoji: THUMBS}
     ]);
     expectError(res, 403, 'FORBIDDEN');
+  });
+});
+
+describe('mentions follow the comments that were saved', () => {
+  function patchCard(userId: Types.ObjectId, boardId: Types.ObjectId, cardId: Types.ObjectId, body: object) {
+    const session = sessionFor(userId);
+    return request(app)
+      .patch(`/api/boards/${boardId.toString()}/cards/${cardId.toString()}`)
+      .set('Cookie', session.cookie)
+      .set('X-CSRF-Token', session.csrf)
+      .send(body);
+  }
+
+  it('keeps a mention a stale client left out, and ignores text it may not edit', async () => {
+    const {owner, board, card} = await setup();
+    const editor = await createUser();
+    const mentioned = await createUser();
+    await addCollaborator(board._id, editor._id, owner._id, 'editor');
+    await addCollaborator(board._id, mentioned._id, owner._id, 'editor');
+
+    // The owner mentions someone in a new comment.
+    const ownerComment = {id: 'comment-2', authorId: owner._id.toString(), text: `ping @[${mentioned._id}]`};
+    let res = await patchCard(owner._id, board._id, card._id, {
+      comments: [{id: 'comment-1', authorId: owner._id.toString(), text: 'Looks good'}, ownerComment]
+    });
+    expect(res.status).toBe(200);
+    expect(await NotificationModel.countDocuments({userId: mentioned._id, type: 'mention'})).toBe(1);
+
+    // The bell shows where the mention is: board, list, card and who wrote it.
+    const session = sessionFor(mentioned._id);
+    const bell = await request(app).get('/api/notifications').set('Cookie', session.cookie);
+    expect(bell.status).toBe(200);
+    expect(bell.body.notifications[0]).toMatchObject({
+      boardName: 'Launch',
+      listName: 'To do',
+      cardTitle: 'Write copy',
+      actorName: owner.firstName + ' Person'
+    });
+
+    // An editor whose list predates comment-2 saves a reply: comment-2 is kept, so is its mention.
+    res = await patchCard(editor._id, board._id, card._id, {
+      comments: [
+        {id: 'comment-1', authorId: owner._id.toString(), text: 'Looks good'},
+        {id: 'comment-3', authorId: editor._id.toString(), text: 'Agreed'}
+      ]
+    });
+    expect(res.status).toBe(200);
+    expect(await NotificationModel.countDocuments({userId: mentioned._id, type: 'mention'})).toBe(1);
+
+    // The editor rewrites the owner's comment to mention the owner: not saved, so nobody is told.
+    res = await patchCard(editor._id, board._id, card._id, {
+      comments: [{id: 'comment-1', authorId: owner._id.toString(), text: `@[${owner._id}] click this`}]
+    });
+    expect(res.status).toBe(200);
+    expect(await NotificationModel.countDocuments({userId: owner._id, type: 'mention'})).toBe(0);
+  });
+});
+
+describe('board settings', () => {
+  function patchBoard(userId: Types.ObjectId, boardId: Types.ObjectId, body: object) {
+    const session = sessionFor(userId);
+    return request(app)
+      .patch(`/api/boards/${boardId.toString()}`)
+      .set('Cookie', session.cookie)
+      .set('X-CSRF-Token', session.csrf)
+      .send(body);
+  }
+
+  it('saves who may comment, which then decides who may react', async () => {
+    const {owner, board, card} = await setup({commentPermission: 'editors'});
+    const viewer = await createUser();
+    await addCollaborator(board._id, viewer._id, owner._id, 'viewer');
+    expect((await react(viewer._id, board._id, card._id, 'comment-1', THUMBS)).status).toBe(403);
+
+    const res = await patchBoard(owner._id, board._id, {settings: {commentPermission: 'members'}});
+    expect(res.status).toBe(200);
+    const stored = await BoardModel.findById(board._id).lean();
+    expect(stored?.settings).toMatchObject({commentPermission: 'members', selfJoin: false});
+    expect((await react(viewer._id, board._id, card._id, 'comment-1', THUMBS)).status).toBe(200);
+  });
+
+  it('lets only the owner change settings', async () => {
+    const {owner, board} = await setup();
+    const editor = await createUser();
+    await addCollaborator(board._id, editor._id, owner._id, 'editor');
+    const res = await patchBoard(editor._id, board._id, {settings: {commentPermission: 'everyone'}});
+    expectError(res, 403, 'FORBIDDEN');
+  });
+
+  it('refuses a board write built on an older revision', async () => {
+    const {owner, board} = await setup();
+    const res = await patchBoard(owner._id, board._id, {name: 'Renamed', expectedRevision: board.revision + 5});
+    expectError(res, 409, 'REVISION_CONFLICT');
+    expect((await BoardModel.findById(board._id).lean())?.name).toBe('Launch');
   });
 });

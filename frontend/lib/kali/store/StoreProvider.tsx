@@ -13,9 +13,6 @@ import type {
   CollaboratorRole,
   Member,
   SocialPost,
-  SocialPostPlatform,
-  SocialMediaAttachment,
-  SocialAnalytics,
   Platform,
   Visibility,
 } from "./schema";
@@ -2532,27 +2529,49 @@ export function StoreProvider({ children, currentUser }: StoreProviderProps) {
       };
     });
 
-  const addBoardActivity = (boardId: string, text: string) =>
-    mutate((prev) => {
-      const board = prev.boards[boardId];
-      if (!board) return prev;
-      return {
-        ...prev,
-        boards: {
-          ...prev.boards,
-          [boardId]: {
-            ...board,
-            activity: [
-              { id: uid(), text, createdAt: now() },
-              ...(board.activity ?? []),
-            ],
-            updatedAt: now(),
-          },
-        },
-      };
-    });
-
+  /**
+   * Applied at once, then saved (owner only on the server); a failed save puts the
+   * previous settings back and says why.
+   */
   const setBoardSettings = (
+    boardId: string,
+    patch: Partial<Board["settings"]>,
+  ) => {
+    const board = dataRef.current.boards[boardId];
+    if (!board || !canManage(boardId)) return;
+    const previous = board.settings;
+    writeBoardSettings(boardId, patch);
+    if (!isServerBoard(board)) return;
+    // Only the keys that changed, so a server-side "editors" is not widened by saving selfJoin.
+    const settings = {
+      ...(patch.commentPermission
+        ? { commentPermission: patch.commentPermission === "anyone" ? ("everyone" as const) : ("members" as const) }
+        : {}),
+      ...(patch.selfJoin !== undefined ? { selfJoin: patch.selfJoin } : {}),
+    };
+    void (async () => {
+      try {
+        try {
+          adoptServerBoard(boardId, await updateBoardOnServer(boardId, { settings }, board.revision));
+        } catch (err) {
+          if (!isRevisionConflict(err)) throw err;
+          const structure = await fetchStructure(boardId);
+          applyRevision(boardId, structure.revision);
+          adoptServerBoard(boardId, await updateBoardOnServer(boardId, { settings }, structure.revision));
+        }
+      } catch (err) {
+        mutate((prev) => {
+          const current = prev.boards[boardId];
+          return current
+            ? { ...prev, boards: { ...prev.boards, [boardId]: { ...current, settings: previous } } }
+            : prev;
+        });
+        setError(getFriendlyErrorMessage(err, "Could not save the board settings."));
+      }
+    })();
+  };
+
+  const writeBoardSettings = (
     boardId: string,
     patch: Partial<Board["settings"]>,
   ) =>
@@ -3690,23 +3709,6 @@ export function StoreProvider({ children, currentUser }: StoreProviderProps) {
 
   const deleteSocialPost = (id: string) => social.deletePost(id);
 
-  const duplicateSocialPost = (id: string): SocialPost | null =>
-    social.duplicatePost(id);
-
-  const moveSocialPost = (id: string, newDate: string, newTime?: string) =>
-    social.movePost(id, newDate, newTime);
-
-  const scheduleSocialPost = (
-    id: string,
-    input: {
-      scheduledDate: string;
-      scheduledTime?: string;
-      timezone?: string;
-      repeat?: SocialPost["repeat"];
-      repeatUntil?: string;
-    },
-  ) => social.schedulePost(id, input);
-
   const cancelSocialPost = (id: string, platform?: Platform) =>
     social.cancelPost(id, platform);
 
@@ -3717,45 +3719,8 @@ export function StoreProvider({ children, currentUser }: StoreProviderProps) {
 
   const refreshSocialPost = (postId: string) => social.refreshPost(postId);
 
-  const getSocialPostsByDate = (date: string): SocialPost[] =>
-    social.getByDate(date);
-
-  const getSocialPostsByPlatform = (platform: Platform): SocialPost[] =>
-    social.getByPlatform(platform);
-
-  const getSocialPostsByStatus = (status: SocialPost["status"]): SocialPost[] =>
-    social.getByStatus(status);
-
-  const getSocialPostsByCard = (cardId: string): SocialPost[] =>
-    social.getByCard(cardId);
-
-  const getUnscheduledPosts = (): SocialPost[] => social.getUnscheduled();
-
-  const addPlatformToPost = (postId: string, platform: Platform) =>
-    social.addPlatform(postId, platform);
-
-  const removePlatformFromPost = (postId: string, platform: Platform) =>
-    social.removePlatform(postId, platform);
-
-  const updatePostPlatform = (
-    postId: string,
-    platform: Platform,
-    patch: Partial<SocialPostPlatform>,
-  ) => social.updatePlatform(postId, platform, patch);
-
-  const addMediaToPost = (
-    postId: string,
-    media: Omit<SocialMediaAttachment, "id">,
-  ) => social.addMedia(postId, media);
-
   const removeMediaFromPost = (postId: string, mediaId: string) =>
     social.removeMedia(postId, mediaId);
-
-  const updatePostAnalytics = (
-    postId: string,
-    platform: Platform,
-    analytics: SocialAnalytics,
-  ) => social.updateAnalytics(postId, platform, analytics);
 
   const boards = useMemo(
     () =>
@@ -3795,7 +3760,6 @@ export function StoreProvider({ children, currentUser }: StoreProviderProps) {
     moveCard,
     moveCardToList,
     addActivity,
-    addBoardActivity,
     setBoardSettings,
     makeTemplate,
     archiveCard,
@@ -3849,24 +3813,11 @@ export function StoreProvider({ children, currentUser }: StoreProviderProps) {
     addSocialPost,
     updateSocialPost,
     deleteSocialPost,
-    duplicateSocialPost,
-    moveSocialPost,
-    scheduleSocialPost,
     cancelSocialPost,
     retrySocialPost,
     refreshSocialJobs,
     refreshSocialPost,
-    getSocialPostsByDate,
-    getSocialPostsByPlatform,
-    getSocialPostsByStatus,
-    getSocialPostsByCard,
-    getUnscheduledPosts,
-    addPlatformToPost,
-    removePlatformFromPost,
-    updatePostPlatform,
-    addMediaToPost,
     removeMediaFromPost,
-    updatePostAnalytics,
   };
 
   return (

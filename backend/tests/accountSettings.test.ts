@@ -173,6 +173,34 @@ describe('account preferences', () => {
   });
 });
 
+describe('profile text', () => {
+  it('keeps backslashes, angle brackets and line breaks, and collapses runs of spaces', async () => {
+    const user = await createUser();
+    const session = sessionFor(user._id);
+    const res = await request(app)
+      .patch('/api/account/me/profile')
+      .set('Cookie', session.cookie)
+      .set('x-csrf-token', session.csrf)
+      .send({bio: 'Files in C:\\server   now\nI <3 cats > dogs'});
+    expect(res.status).toBe(200);
+    expect((await UserModel.findById(user._id))!.bio).toBe('Files in C:\\server now\nI <3 cats > dogs');
+  });
+});
+
+describe('avatar upload errors', () => {
+  it('answers 400 for an unexpected file field instead of 500', async () => {
+    const user = await createUser();
+    const session = sessionFor(user._id);
+    const res = await request(app)
+      .post('/api/account/me/avatar')
+      .set('Cookie', session.cookie)
+      .set('x-csrf-token', session.csrf)
+      .attach('wrong-field', Buffer.from('x'), {filename: 'a.png', contentType: 'image/png'});
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('VALIDATION_ERROR');
+  });
+});
+
 describe('notification preferences', () => {
   async function mention(recipientId: Types.ObjectId, actorId: Types.ObjectId) {
     await notificationService.notifyMention({

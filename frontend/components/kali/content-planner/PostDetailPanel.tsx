@@ -294,7 +294,8 @@ export default function PostDetailPanel({
       scheduledDate: draft.date || undefined,
       scheduledTime: draft.time || undefined,
       scheduledAt: undefined,
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      // A teammate in another zone editing the caption must not move the post's time.
+      timezone: existing?.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
     }
     return shared
   }

@@ -39,7 +39,8 @@ export const boardRepository = {
       .sort({updatedAt: -1})
       .exec(),
 
-  listPublic: () => BoardModel.find({visibility: 'public'}).sort({updatedAt: -1}).exec(),
+  // shortcut: the newest 100 public boards only; add paging to the dashboard if more need to show.
+  listPublic: () => BoardModel.find({visibility: 'public'}).sort({updatedAt: -1}).limit(100).exec(),
 
   listByIds: (ids: Types.ObjectId[]) => BoardModel.find({_id: {$in: ids}}).exec(),
 
@@ -56,6 +57,12 @@ export const boardRepository = {
     if (bumpRevision) update.$inc = {revision: 1};
     return BoardModel.updateOne({_id: id}, update, {session}).exec();
   },
+
+  addToListOrder: (boardId: Types.ObjectId, listId: Types.ObjectId, session?: ProductSession) =>
+    BoardModel.updateOne({_id: boardId}, {$push: {listOrder: listId}}, {session}).exec(),
+
+  removeFromListOrder: (boardId: Types.ObjectId, listId: Types.ObjectId, session?: ProductSession) =>
+    BoardModel.updateOne({_id: boardId}, {$pull: {listOrder: listId}}, {session}).exec(),
 
   setPublicSlug: (id: string, publicSlug: string | null) =>
     BoardModel.updateOne({_id: id}, {publicSlug, $inc: {revision: 1}}).exec(),
