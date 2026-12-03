@@ -536,6 +536,28 @@ describe('scheduling and publishing (dry run)', () => {
     // Left "publishing" for the stale-job sweep to flag, never queued to post again.
     expect((await PublishingJobModel.findById(job!._id))?.status).toBe('publishing');
   });
+
+  it('puts a job back in the queue when it fails before reaching the platform', async () => {
+    const owner = await member();
+    const api = as(owner.userId);
+    await api.post('/api/social-accounts/connect/linkedin', {demo: true});
+    await api.post('/api/social-posts', draft('early', ['linkedin']));
+    await api.post('/api/social-posts/early/schedule', {scheduledDate: '2020-01-01'});
+    const job = await PublishingJobModel.findOne({socialPostId: 'early'});
+
+    const spy = jest.spyOn(SocialAccountModel, 'findById').mockImplementationOnce(() => {
+      throw new Error('connection reset');
+    });
+    try {
+      await expect(runPublishingJob(job!._id.toString())).rejects.toThrow('connection reset');
+    } finally {
+      spy.mockRestore();
+    }
+    expect((await PublishingJobModel.findById(job!._id))?.status).toBe('queued');
+
+    await runPublishingJob(job!._id.toString());
+    expect((await api.get('/api/social-posts/early')).body.post.status).toBe('posted');
+  });
 });
 
 describe('platform requests', () => {
@@ -551,6 +573,18 @@ describe('platform requests', () => {
       await expect(create).rejects.toMatchObject({code: 'OUTCOME_UNKNOWN', retryable: false});
       const refresh = http('https://api.example.test/token', {method: 'POST', timeoutMs: 10});
       await expect(refresh).rejects.toMatchObject({code: 'NETWORK_ERROR', retryable: true});
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('does not retry a post-creating request the platform answered with a 5xx', async () => {
+    const fetchSpy = jest.spyOn(global, 'fetch').mockImplementation(async () => new Response('busy', {status: 502}));
+    try {
+      const create = http('https://api.example.test/posts', {method: 'POST', createsPost: true});
+      await expect(create).rejects.toMatchObject({code: 'OUTCOME_UNKNOWN', retryable: false});
+      // Any other request still hands the 502 to assertOk, which retries it.
+      expect((await http('https://api.example.test/token', {method: 'POST'})).status).toBe(502);
     } finally {
       fetchSpy.mockRestore();
     }

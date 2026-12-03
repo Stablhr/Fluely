@@ -35,8 +35,9 @@ type HttpInit = RequestInit & {
 export async function http(url: string, init: HttpInit = {}): Promise<Response> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), init.timeoutMs ?? TIMEOUT_MS);
+  let res: Response;
   try {
-    return await fetch(url, {...init, signal: controller.signal});
+    res = await fetch(url, {...init, signal: controller.signal});
   } catch (error) {
     const cause = (error as {cause?: {code?: string}}).cause?.code ?? '';
     // Only a connection that never opened is certain not to have reached the platform.
@@ -56,6 +57,15 @@ export async function http(url: string, init: HttpInit = {}): Promise<Response> 
   } finally {
     clearTimeout(timer);
   }
+  // A 5xx can arrive after the platform made the post, so retrying could post it twice.
+  if (init.createsPost && res.status >= 500) {
+    throw new ProviderError(
+      `The platform answered with an error (HTTP ${res.status}) after the post was sent. Check it before retrying: the post may already be live.`,
+      'OUTCOME_UNKNOWN',
+      false
+    );
+  }
+  return res;
 }
 
 /** Throws a classified `ProviderError` for a non-2xx response. */
