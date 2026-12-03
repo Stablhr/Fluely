@@ -13,8 +13,7 @@ import {
 } from '@/lib/kali/api/social-posts'
 import { loadSocialPosts, saveSocialPosts, socialPostsImportedKey } from '@/lib/kali/store/storage'
 import { useCurrentUserId } from '@/lib/hooks/auth/useMeQuery'
-import { localToUTC } from '@/lib/kali/utils/timezones'
-import type { SocialPost, SocialPostPlatform, SocialMediaAttachment, SocialAnalytics, PublishingJob, Platform } from '@/lib/kali/store/schema'
+import type { SocialPost, SocialPostPlatform, PublishingJob, Platform } from '@/lib/kali/store/schema'
 
 type AnyRecord = Record<string, unknown>
 
@@ -212,115 +211,6 @@ export function useSocialPosts() {
     }
   }, [mutate])
 
-  const duplicatePost = useCallback((id: string): SocialPost | null => {
-    const original = postsRef.current.find((p) => p.id === id)
-    if (!original) return null
-    const copy: SocialPost = {
-      ...original,
-      id: crypto.randomUUID(),
-      title: `${original.title} (copy)`,
-      status: 'draft',
-      scheduledDate: undefined,
-      scheduledTime: undefined,
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    }
-    mutate((prev) => [copy, ...prev])
-    // Fire-and-forget API call
-    socialPostsApi.create(copy).catch(() => setIsOnline(false))
-    return copy
-  }, [mutate])
-
-  const movePost = useCallback((id: string, newDate: string, newTime?: string) => {
-    const existing = postsRef.current.find((p) => p.id === id)
-    const timezone = existing?.timezone || undefined
-    const time = newTime ?? existing?.scheduledTime
-    const scheduledAt = newDate && timezone ? localToUTC(newDate, time, timezone) : undefined
-    mutate((prev) =>
-      prev.map((p) =>
-        p.id === id
-          ? { ...p, scheduledDate: newDate, scheduledTime: time, scheduledAt, updatedAt: new Date().toISOString() }
-          : p
-      )
-    )
-    try {
-      socialPostsApi.update(id, { scheduledDate: newDate, scheduledTime: time, scheduledAt, timezone }).catch(() => setIsOnline(false))
-    } catch {
-      setIsOnline(false)
-    }
-  }, [mutate])
-
-  const getByDate = useCallback((date: string): SocialPost[] =>
-    postsRef.current.filter((p) => p.scheduledDate === date), [])
-
-  const getByPlatform = useCallback((platform: Platform): SocialPost[] =>
-    postsRef.current.filter((p) => p.platforms.some((pl) => pl.platform === platform && pl.enabled)), [])
-
-  const getByStatus = useCallback((status: SocialPost['status']): SocialPost[] =>
-    postsRef.current.filter((p) => p.status === status), [])
-
-  const getByCard = useCallback((cardId: string): SocialPost[] =>
-    postsRef.current.filter((p) => p.cardId === cardId), [])
-
-  const getUnscheduled = useCallback((): SocialPost[] =>
-    postsRef.current.filter((p) => !p.scheduledDate), [])
-
-  const addPlatform = useCallback((postId: string, platform: Platform) => {
-    mutate((prev) =>
-      prev.map((p) => {
-        if (p.id !== postId) return p
-        if (p.platforms.some((pl) => pl.platform === platform)) return p
-        const entry: SocialPostPlatform = {
-          platform,
-          enabled: true,
-          status: 'pending',
-          caption: '',
-          hashtags: [],
-          mentions: [],
-          visibility: 'public',
-        }
-        return { ...p, platforms: [...p.platforms, entry], updatedAt: new Date().toISOString() }
-      })
-    )
-    syncPost(postId)
-  }, [mutate, syncPost])
-
-  const removePlatform = useCallback((postId: string, platform: Platform) => {
-    mutate((prev) =>
-      prev.map((p) =>
-        p.id === postId
-          ? { ...p, platforms: p.platforms.filter((pl) => pl.platform !== platform), updatedAt: new Date().toISOString() }
-          : p
-      )
-    )
-    syncPost(postId)
-  }, [mutate, syncPost])
-
-  const updatePlatform = useCallback((postId: string, platform: Platform, patch: Partial<SocialPostPlatform>) => {
-    mutate((prev) =>
-      prev.map((p) => {
-        if (p.id !== postId) return p
-        return {
-          ...p,
-          platforms: p.platforms.map((pl) => (pl.platform === platform ? { ...pl, ...patch } : pl)),
-          updatedAt: new Date().toISOString(),
-        }
-      })
-    )
-    syncPost(postId)
-  }, [mutate, syncPost])
-
-  const addMedia = useCallback((postId: string, media: Omit<SocialMediaAttachment, 'id'>) => {
-    mutate((prev) =>
-      prev.map((p) => {
-        if (p.id !== postId) return p
-        const attachment: SocialMediaAttachment = { ...media, id: crypto.randomUUID() }
-        return { ...p, media: [...p.media, attachment], updatedAt: new Date().toISOString() }
-      })
-    )
-    syncPost(postId)
-  }, [mutate, syncPost])
-
   const removeMedia = useCallback((postId: string, mediaId: string) => {
     mutate((prev) =>
       prev.map((p) =>
@@ -328,18 +218,6 @@ export function useSocialPosts() {
           ? { ...p, media: p.media.filter((m) => m.id !== mediaId), updatedAt: new Date().toISOString() }
           : p
       )
-    )
-    syncPost(postId)
-  }, [mutate, syncPost])
-
-  const updateAnalytics = useCallback((postId: string, platform: Platform, analytics: SocialAnalytics) => {
-    mutate((prev) =>
-      prev.map((p) => {
-        if (p.id !== postId) return p
-        const existing = p.analytics ?? []
-        const updated = existing.filter((a) => a.platform !== platform)
-        return { ...p, analytics: [...updated, analytics], updatedAt: new Date().toISOString() }
-      })
     )
     syncPost(postId)
   }, [mutate, syncPost])
@@ -487,19 +365,7 @@ export function useSocialPosts() {
     addPost,
     updatePost,
     deletePost,
-    duplicatePost,
-    movePost,
-    getByDate,
-    getByPlatform,
-    getByStatus,
-    getByCard,
-    getUnscheduled,
-    addPlatform,
-    removePlatform,
-    updatePlatform,
-    addMedia,
     removeMedia,
-    updateAnalytics,
     jobs,
     refreshJobs,
     refreshPost,

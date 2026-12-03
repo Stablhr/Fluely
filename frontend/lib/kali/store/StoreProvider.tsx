@@ -13,9 +13,6 @@ import type {
   CollaboratorRole,
   Member,
   SocialPost,
-  SocialPostPlatform,
-  SocialMediaAttachment,
-  SocialAnalytics,
   Platform,
   Visibility,
 } from "./schema";
@@ -2532,26 +2529,6 @@ export function StoreProvider({ children, currentUser }: StoreProviderProps) {
       };
     });
 
-  const addBoardActivity = (boardId: string, text: string) =>
-    mutate((prev) => {
-      const board = prev.boards[boardId];
-      if (!board) return prev;
-      return {
-        ...prev,
-        boards: {
-          ...prev.boards,
-          [boardId]: {
-            ...board,
-            activity: [
-              { id: uid(), text, createdAt: now() },
-              ...(board.activity ?? []),
-            ],
-            updatedAt: now(),
-          },
-        },
-      };
-    });
-
   /**
    * Applied at once, then saved (owner only on the server); a failed save puts the
    * previous settings back and says why.
@@ -3732,12 +3709,6 @@ export function StoreProvider({ children, currentUser }: StoreProviderProps) {
 
   const deleteSocialPost = (id: string) => social.deletePost(id);
 
-  const duplicateSocialPost = (id: string): SocialPost | null =>
-    social.duplicatePost(id);
-
-  const moveSocialPost = (id: string, newDate: string, newTime?: string) =>
-    social.movePost(id, newDate, newTime);
-
   const cancelSocialPost = (id: string, platform?: Platform) =>
     social.cancelPost(id, platform);
 
@@ -3748,45 +3719,8 @@ export function StoreProvider({ children, currentUser }: StoreProviderProps) {
 
   const refreshSocialPost = (postId: string) => social.refreshPost(postId);
 
-  const getSocialPostsByDate = (date: string): SocialPost[] =>
-    social.getByDate(date);
-
-  const getSocialPostsByPlatform = (platform: Platform): SocialPost[] =>
-    social.getByPlatform(platform);
-
-  const getSocialPostsByStatus = (status: SocialPost["status"]): SocialPost[] =>
-    social.getByStatus(status);
-
-  const getSocialPostsByCard = (cardId: string): SocialPost[] =>
-    social.getByCard(cardId);
-
-  const getUnscheduledPosts = (): SocialPost[] => social.getUnscheduled();
-
-  const addPlatformToPost = (postId: string, platform: Platform) =>
-    social.addPlatform(postId, platform);
-
-  const removePlatformFromPost = (postId: string, platform: Platform) =>
-    social.removePlatform(postId, platform);
-
-  const updatePostPlatform = (
-    postId: string,
-    platform: Platform,
-    patch: Partial<SocialPostPlatform>,
-  ) => social.updatePlatform(postId, platform, patch);
-
-  const addMediaToPost = (
-    postId: string,
-    media: Omit<SocialMediaAttachment, "id">,
-  ) => social.addMedia(postId, media);
-
   const removeMediaFromPost = (postId: string, mediaId: string) =>
     social.removeMedia(postId, mediaId);
-
-  const updatePostAnalytics = (
-    postId: string,
-    platform: Platform,
-    analytics: SocialAnalytics,
-  ) => social.updateAnalytics(postId, platform, analytics);
 
   const boards = useMemo(
     () =>
@@ -3826,7 +3760,6 @@ export function StoreProvider({ children, currentUser }: StoreProviderProps) {
     moveCard,
     moveCardToList,
     addActivity,
-    addBoardActivity,
     setBoardSettings,
     makeTemplate,
     archiveCard,
@@ -3880,23 +3813,11 @@ export function StoreProvider({ children, currentUser }: StoreProviderProps) {
     addSocialPost,
     updateSocialPost,
     deleteSocialPost,
-    duplicateSocialPost,
-    moveSocialPost,
     cancelSocialPost,
     retrySocialPost,
     refreshSocialJobs,
     refreshSocialPost,
-    getSocialPostsByDate,
-    getSocialPostsByPlatform,
-    getSocialPostsByStatus,
-    getSocialPostsByCard,
-    getUnscheduledPosts,
-    addPlatformToPost,
-    removePlatformFromPost,
-    updatePostPlatform,
-    addMediaToPost,
     removeMediaFromPost,
-    updatePostAnalytics,
   };
 
   return (
