@@ -82,10 +82,13 @@ type UpdateBoardInput = {
   expectedRevision?: number;
 };
 
-async function serializeBoard(board: BoardRow) {
+const fullName = (owner: {firstName: string; lastName: string} | null | undefined) =>
+  owner ? `${owner.firstName} ${owner.lastName}`.trim() : '';
+
+/** `ownerName` comes prefetched for lists (see `presentRows`); a single board looks it up. */
+async function serializeBoard(board: BoardRow, ownerName?: string) {
   const isPublic = board.visibility === 'public';
-  const owner = await userRepository.findById(board.ownerId.toString());
-  const ownerName = owner ? `${owner.firstName} ${owner.lastName}`.trim() : '';
+  ownerName ??= fullName(await userRepository.findById(board.ownerId.toString()));
   return {
     id: board._id.toString(),
     name: board.name,
@@ -165,7 +168,9 @@ async function presentRows(
     .filter(row => !filter.visibility || row.visibility === filter.visibility)
     .filter(row => !search || row.name.toLowerCase().includes(search))
     .sort((a, b) => b.updatedAt.getTime() - a.updatedAt.getTime());
-  return Promise.all(filtered.map(serializeBoard));
+  const owners = await userRepository.findNamesByIds([...new Set(filtered.map(row => row.ownerId.toString()))].map(id => new Types.ObjectId(id)));
+  const nameById = new Map(owners.map(owner => [owner._id.toString(), fullName(owner)]));
+  return Promise.all(filtered.map(row => serializeBoard(row, nameById.get(row.ownerId.toString()) ?? '')));
 }
 
 export const boardService = {

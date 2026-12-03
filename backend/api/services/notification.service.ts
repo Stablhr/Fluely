@@ -58,38 +58,26 @@ export const notificationService = {
     const boardIds = [...new Set(rows.flatMap(row => (row.boardId ? [row.boardId.toString()] : [])))];
     const actorIds = [...new Set(rows.map(row => row.actorId.toString()))];
     const cardIds = [...new Set(rows.map(row => row.cardId?.toString()).filter(Boolean))] as string[];
-    const [boards, actors] = await Promise.all([
-      boardRepository.listByIds(boardIds.map(id => new Types.ObjectId(id))),
-      Promise.all(actorIds.map(id => userRepository.findById(id)))
+    const toIds = (ids: string[]) => ids.map(id => new Types.ObjectId(id));
+    const [boards, actors, cards] = await Promise.all([
+      boardRepository.listByIds(toIds(boardIds)),
+      userRepository.findNamesByIds(toIds(actorIds)),
+      cardRepository.findSummariesByIds(toIds(cardIds))
     ]);
     const boardById = new Map(boards.map(board => [board._id.toString(), board]));
-    const actorById = new Map(
-      actorIds.map((id, index) => [id, displayName(actors[index])])
-    );
+    const actorNames = new Map(actors.map(actor => [actor._id.toString(), actor]));
+    const actorById = new Map(actorIds.map(id => [id, displayName(actorNames.get(id) ?? null)]));
 
-    // Fetch the cards (and their lists) referenced by mention notifications.
-    const cardById = new Map<string, {title: string; listId: string; listName: string}>();
-    await Promise.all(
-      cardIds.map(async (cardId) => {
-        const row = rows.find(r => r.cardId?.toString() === cardId);
-        if (!row) return;
-        try {
-          if (!row.boardId) return;
-          const boardId = row.boardId;
-          const card = await cardRepository.findByIdForBoard(cardId, boardId);
-          if (!card) return;
-          let listName = '';
-          try {
-            const list = await listRepository.findByIdForBoard(card.listId.toString(), boardId);
-            listName = list?.name ?? '';
-          } catch {
-            listName = '';
-          }
-          cardById.set(cardId, {title: card.title, listId: card.listId.toString(), listName});
-        } catch {
-          // ignore
-        }
-      })
+    // A card only counts for a notification on the board it still lives on.
+    const boardOfNotification = new Map(rows.flatMap(row => (row.cardId && row.boardId ? [[row.cardId.toString(), row.boardId.toString()]] : [])));
+    const liveCards = cards.filter(card => boardOfNotification.get(card._id.toString()) === card.boardId.toString());
+    const lists = await listRepository.findNamesByIds(liveCards.map(card => card.listId));
+    const listNameById = new Map(lists.map(list => [list._id.toString(), list.name]));
+    const cardById = new Map(
+      liveCards.map(card => [
+        card._id.toString(),
+        {title: card.title, listId: card.listId.toString(), listName: listNameById.get(card.listId.toString()) ?? ''}
+      ])
     );
 
     return {

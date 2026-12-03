@@ -17,6 +17,10 @@ export const userRepository = {
 
   findById: (id: string) => UserModel.findById(id).exec(),
 
+  /** Names only, for lists that show many people at once. */
+  findNamesByIds: (ids: Types.ObjectId[]) =>
+    UserModel.find({_id: {$in: ids}}, {firstName: 1, lastName: 1}).lean().exec(),
+
   listAll: () => UserModel.find({}).exec(),
 
   create: (data: Partial<UserDocument>) => UserModel.create(data),

@@ -627,6 +627,17 @@ describe('mentions follow the comments that were saved', () => {
     expect(res.status).toBe(200);
     expect(await NotificationModel.countDocuments({userId: mentioned._id, type: 'mention'})).toBe(1);
 
+    // The bell shows where the mention is: board, list, card and who wrote it.
+    const session = sessionFor(mentioned._id);
+    const bell = await request(app).get('/api/notifications').set('Cookie', session.cookie);
+    expect(bell.status).toBe(200);
+    expect(bell.body.notifications[0]).toMatchObject({
+      boardName: 'Launch',
+      listName: 'To do',
+      cardTitle: 'Write copy',
+      actorName: owner.firstName + ' Person'
+    });
+
     // An editor whose list predates comment-2 saves a reply: comment-2 is kept, so is its mention.
     res = await patchCard(editor._id, board._id, card._id, {
       comments: [

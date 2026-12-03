@@ -39,7 +39,8 @@ export const boardRepository = {
       .sort({updatedAt: -1})
       .exec(),
 
-  listPublic: () => BoardModel.find({visibility: 'public'}).sort({updatedAt: -1}).exec(),
+  // shortcut: the newest 100 public boards only; add paging to the dashboard if more need to show.
+  listPublic: () => BoardModel.find({visibility: 'public'}).sort({updatedAt: -1}).limit(100).exec(),
 
   listByIds: (ids: Types.ObjectId[]) => BoardModel.find({_id: {$in: ids}}).exec(),
 
