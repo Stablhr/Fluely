@@ -1,16 +1,15 @@
 'use client'
 
-import { useState } from 'react'
 import { ExternalLink, Play, Video } from 'lucide-react'
 import type { EmbedDescriptor, EmbedProvider } from '@/lib/kali/utils/embed'
 
 /**
  * Inline preview for a link that sits alone on its own line.
  *
- * The player is collapsed until the person presses play. Nothing from the
- * provider is requested before then apart from the YouTube poster, so opening a
- * card with a link in it stays cheap. The frame's source is always the
- * validated URL built by `parseEmbed`, never the raw pasted address.
+ * Interactive embeds render the provider's player straight away (lazy-loaded),
+ * so one click plays the video. Non-interactive previews show only the poster.
+ * The frame's source is always the validated URL built by `parseEmbed`, never
+ * the raw pasted address.
  */
 
 const PROVIDER_LABEL: Record<EmbedProvider, string> = {
@@ -46,7 +45,6 @@ export default function LinkEmbed({
   descriptor: EmbedDescriptor
   interactive?: boolean
 }) {
-  const [expanded, setExpanded] = useState(false)
   const label = PROVIDER_LABEL[descriptor.provider]
   const openLabel = OPEN_LABEL[descriptor.provider]
   const portrait = descriptor.aspectRatio === '9/16'
@@ -58,7 +56,7 @@ export default function LinkEmbed({
       }`.trim()}
     >
       <span className={`relative block w-full bg-surface-alt ${ASPECT_CLASS[descriptor.aspectRatio]}`}>
-        {expanded ? (
+        {interactive ? (
           descriptor.provider === 'video' ? (
             <video
               controls
@@ -93,24 +91,11 @@ export default function LinkEmbed({
               </span>
             )}
 
-            {interactive ? (
-              <button
-                type="button"
-                onClick={() => setExpanded(true)}
-                aria-label={`Play ${label} preview`}
-                className="absolute inset-0 flex items-center justify-center bg-black/25 transition-colors hover:bg-black/35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
-              >
-                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg">
-                  <ProviderIcon provider={descriptor.provider} size={24} />
-                </span>
-              </button>
-            ) : (
-              <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center bg-black/25">
-                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg">
-                  <ProviderIcon provider={descriptor.provider} size={24} />
-                </span>
+            <span aria-hidden="true" className="absolute inset-0 flex items-center justify-center bg-black/25">
+              <span className="flex h-14 w-14 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg">
+                <ProviderIcon provider={descriptor.provider} size={24} />
               </span>
-            )}
+            </span>
           </>
         )}
       </span>
