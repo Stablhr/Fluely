@@ -10,6 +10,7 @@ import {
 } from '../services/social/accounts.service';
 import {socialPostService} from '../services/social/posts.service';
 import {failStaleJobs, publishDueJobs, runPublishingJob} from '../services/social/publisher.service';
+import {isCronRequest} from './cron.controller';
 import {verifyQstashSignature} from '../services/social/qstash';
 import {actorFromRequest} from '../utils/actor';
 import {ApiError} from '../utils/error';
@@ -139,11 +140,7 @@ export const socialPublishController = {
 
   /** Safety-net sweep, called by a cron with `Authorization: Bearer <CRON_SECRET>`. */
   publishDue: wrap(async (req, res) => {
-    // Open only in local development, where no secret is set.
-    const allowed = env.CRON_SECRET
-      ? req.headers.authorization === `Bearer ${env.CRON_SECRET}`
-      : env.NODE_ENV !== 'production';
-    if (!allowed) {
+    if (!isCronRequest(req)) {
       throw new ApiError(401, ErrorCodes.UNAUTHORIZED, 'Invalid cron secret');
     }
     res.status(200).json({success: true, ...(await publishDueJobs())});

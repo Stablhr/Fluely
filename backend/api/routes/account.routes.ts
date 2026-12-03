@@ -14,8 +14,9 @@ router.use(requireAuth, requireUser);
 router.post(
   '/me/avatar',
   uploadLimiter,
-  handleAvatarUploadErrors,
   uploadAvatar.single('file'),
+  // After multer: Express only hands an error to error handlers that come after its source.
+  handleAvatarUploadErrors,
   accountController.uploadAvatar
 );
 

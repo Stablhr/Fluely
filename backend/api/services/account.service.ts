@@ -37,8 +37,9 @@ export type ProfilePatch = {
 
 function sanitizeText(value: string | null | undefined): string | null {
   if (value === null || value === undefined) return null;
-  // Strip HTML tags to prevent injection; collapse repeated spaces.
-  return value.replace(/<[^>]*>/g, '').replace(/\\s+/g, ' ').trim();
+  // Collapse runs of spaces, keep line breaks. No tag stripping: it ate text like "I <3 cats >
+  // dogs", and every place these show escapes them (React, and escapeHtml in emails).
+  return value.replace(/[ \t]+/g, ' ').trim();
 }
 
 function toProfile(account: any) {

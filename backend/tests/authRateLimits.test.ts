@@ -89,12 +89,22 @@ describe('pre-auth rate limits', () => {
   });
 
   it('limits password-reset requests on their own budget', async () => {
-    await createUser();
+    // Different addresses, so only the per-IP budget applies.
     for (let i = 0; i < 10; i += 1) {
+      const res = await post('/api/auth/forgot-password', {email: `nobody${i}@example.test`});
+      expect(res.status).not.toBe(429);
+    }
+    const blocked = await post('/api/auth/forgot-password', {email: 'nobody-else@example.test'});
+    expect(blocked.status).toBe(429);
+  });
+
+  it('limits the emails one address gets, whichever IP asks', async () => {
+    await createUser();
+    for (let i = 0; i < 5; i += 1) {
       const res = await post('/api/auth/forgot-password', {email: 'limits@example.test'});
       expect(res.status).not.toBe(429);
     }
-    const blocked = await post('/api/auth/forgot-password', {email: 'limits@example.test'});
+    const blocked = await post('/api/auth/forgot-password', {email: 'LIMITS@example.test'});
     expect(blocked.status).toBe(429);
   });
 });
@@ -117,8 +127,14 @@ describe('emailed codes', () => {
     expect(guesses.every(g => g.status === 'rejected')).toBe(true);
     expect((await UserModel.findOne({email}))!.resetAttempts).toBe(5);
 
-    // The right code no longer works; the person has to request a new one.
+    // The right code no longer works, and a new code does not buy new guesses while
+    // the old one is still live...
     await expect(authService.resetPassword(email, code, 'New-horse-2')).rejects.toMatchObject({statusCode: 400});
+    await authService.forgotPassword(email);
+    await expect(authService.verifyResetCode(email, await resetCode())).rejects.toMatchObject({statusCode: 400});
+
+    // ...only once it has expired.
+    await UserModel.updateOne({email}, {$set: {resetExpiry: new Date(Date.now() - 1000)}});
     await authService.forgotPassword(email);
     await expect(authService.verifyResetCode(email, await resetCode())).resolves.toBeUndefined();
   });
@@ -205,5 +221,44 @@ describe('signing up when the email cannot be sent', () => {
 
     await expect(authService.register(data)).resolves.toMatchObject({email: data.email});
     expect(await UserModel.countDocuments({email: data.email})).toBe(1);
+  });
+});
+
+describe('an unverified account does not hold its email', () => {
+  const data = {firstName: 'Real', lastName: 'Owner', username: 'realowner', email: 'owner@example.test', password: PASSWORD};
+
+  it('lets the real owner sign up once the squatter code has expired, with their own password', async () => {
+    await UserModel.create({
+      firstName: 'Squatter',
+      lastName: 'X',
+      username: 'squatter',
+      email: data.email,
+      passwordHash: await bcrypt.hash('Squatter-pass-1', 4),
+      isVerified: false,
+      verificationCode: '111111',
+      verificationExpiry: new Date(Date.now() - 1000)
+    });
+
+    await expect(authService.register(data)).resolves.toMatchObject({email: data.email});
+    const stored = await UserModel.findOne({email: data.email});
+    expect(await UserModel.countDocuments({email: data.email})).toBe(1);
+    expect(stored!.firstName).toBe('Real');
+    expect(await bcrypt.compare(PASSWORD, stored!.passwordHash)).toBe(true);
+    expect(await bcrypt.compare('Squatter-pass-1', stored!.passwordHash)).toBe(false);
+  });
+
+  it('keeps a sign-up whose code is still live', async () => {
+    await authService.register(data);
+    await expect(authService.register({...data, username: 'other', password: 'Other-pass-1!'})).rejects.toMatchObject({
+      statusCode: 409
+    });
+  });
+
+  it('checks the password before saying an account is not verified', async () => {
+    await authService.register(data);
+    const wrong = await post('/api/auth/login', {email: data.email, password: 'Wrong-pass-1!'});
+    expect(wrong.status).toBe(401);
+    const right = await post('/api/auth/login', {email: data.email, password: PASSWORD});
+    expect(right.status).toBe(403);
   });
 });

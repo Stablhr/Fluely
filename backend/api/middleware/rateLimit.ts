@@ -107,6 +107,19 @@ export const signupLimiter = makeSharedLimiter('signup', {
 });
 
 /**
+ * Emails sent to one address (sign-up, resend, forgot password), whatever IP asks: the
+ * IP limits alone let many addresses flood one inbox or farm codes for one account.
+ */
+export const emailRecipientLimiter = makeSharedLimiter('recipient', {
+  windowMs: 60 * 60 * 1000,
+  max: 5,
+  keyGenerator: req => `email:${String(req.body?.email ?? '').trim().toLowerCase()}`,
+  standardHeaders: true,
+  legacyHeaders: false,
+  handler: rateLimitHandler
+});
+
+/**
  * Authenticated writes: board/list/card edits, workspace membership, avatar
  * removal, token refresh. Sized for an editing session -- a card drag is one
  * write -- while still capping a runaway client.

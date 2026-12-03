@@ -14,8 +14,9 @@ router.use(requireAuth, requireUser);
 router.post(
   '/',
   uploadLimiter,
-  handleUploadErrors,
   uploadMedia.array('files', 10),
+  // After multer: Express only hands an error to error handlers that come after its source.
+  handleUploadErrors,
   mediaController.upload
 );
 
