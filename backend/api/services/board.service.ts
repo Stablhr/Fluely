@@ -8,7 +8,7 @@ import {
   isPubliclyAddressable,
   resolveAccessLevel
 } from './boardAccess.service';
-import {assertBoardRevision} from './boardRevision';
+import {bumpBoardRevision} from './boardRevision';
 import {listRepository} from '../repositories/list.repository';
 import {cardRepository} from '../repositories/card.repository';
 import {mediaRepository} from '../repositories/media.repository';
@@ -78,6 +78,7 @@ type UpdateBoardInput = {
   labels?: {id: string; name: string; color: string}[];
   listOrder?: string[];
   archivedAt?: string | null;
+  settings?: {commentPermission?: 'everyone' | 'members' | 'editors'; selfJoin?: boolean};
   expectedRevision?: number;
 };
 
@@ -134,11 +135,6 @@ async function resolveBackgroundMedia(board: BoardDocument, mediaId: string) {
     );
   }
   return media;
-}
-
-/** Rejects a stale write rather than silently clobbering a concurrent change. */
-function assertRevision(board: BoardDocument, expectedRevision?: number) {
-  assertBoardRevision(board, expectedRevision);
 }
 
 async function primaryWorkspaceId(actor: Actor): Promise<Types.ObjectId | null> {
@@ -353,9 +349,16 @@ export const boardService = {
     input: UpdateBoardInput,
     level: BoardAccessLevel
   ) {
-    assertRevision(board, input.expectedRevision);
-
     const patch: Record<string, unknown> = {};
+    if (input.settings !== undefined) {
+      // Who may comment or join is the owner's call, like visibility.
+      if (level !== 'owner') {
+        throw new ApiError(403, ErrorCodes.FORBIDDEN, 'Only the board owner can change board settings');
+      }
+      for (const [key, value] of Object.entries(input.settings)) {
+        if (value !== undefined) patch[`settings.${key}`] = value;
+      }
+    }
     if (input.name !== undefined) patch.name = input.name;
     if (input.description !== undefined) patch.description = input.description;
     // The DTO refuses both at once. A colour (or "default") drops any photo;
@@ -387,7 +390,10 @@ export const boardService = {
     }
 
     const result = await withProductTransaction(async session => {
-      await boardRepository.update(board._id.toString(), patch, true, session);
+      // Compare-and-set: the revision check is part of the write, so a concurrent change
+      // (a new list, say) cannot be overwritten by a patch built on an older board.
+      await bumpBoardRevision(board._id, input.expectedRevision, session);
+      await boardRepository.update(board._id.toString(), patch, false, session);
       const updated = await boardRepository.findById(board._id.toString(), session);
 
       const activity = await activityService.log(session, {
@@ -425,7 +431,6 @@ export const boardService = {
     visibility: BoardVisibility,
     expectedRevision?: number
   ) {
-    assertRevision(board, expectedRevision);
 
     if (visibility === 'workspace' && !board.workspaceId) {
       throw new ApiError(
@@ -441,8 +446,8 @@ export const boardService = {
     }
 
     const result = await withProductTransaction(async session => {
-      // One update, so the revision only moves once.
-      await boardRepository.update(board._id.toString(), patch, true, session);
+      await bumpBoardRevision(board._id, expectedRevision, session);
+      await boardRepository.update(board._id.toString(), patch, false, session);
       const updated = await boardRepository.findById(board._id.toString(), session);
 
       const activity = await activityService.log(session, {

@@ -2552,7 +2552,49 @@ export function StoreProvider({ children, currentUser }: StoreProviderProps) {
       };
     });
 
+  /**
+   * Applied at once, then saved (owner only on the server); a failed save puts the
+   * previous settings back and says why.
+   */
   const setBoardSettings = (
+    boardId: string,
+    patch: Partial<Board["settings"]>,
+  ) => {
+    const board = dataRef.current.boards[boardId];
+    if (!board || !canManage(boardId)) return;
+    const previous = board.settings;
+    writeBoardSettings(boardId, patch);
+    if (!isServerBoard(board)) return;
+    // Only the keys that changed, so a server-side "editors" is not widened by saving selfJoin.
+    const settings = {
+      ...(patch.commentPermission
+        ? { commentPermission: patch.commentPermission === "anyone" ? ("everyone" as const) : ("members" as const) }
+        : {}),
+      ...(patch.selfJoin !== undefined ? { selfJoin: patch.selfJoin } : {}),
+    };
+    void (async () => {
+      try {
+        try {
+          adoptServerBoard(boardId, await updateBoardOnServer(boardId, { settings }, board.revision));
+        } catch (err) {
+          if (!isRevisionConflict(err)) throw err;
+          const structure = await fetchStructure(boardId);
+          applyRevision(boardId, structure.revision);
+          adoptServerBoard(boardId, await updateBoardOnServer(boardId, { settings }, structure.revision));
+        }
+      } catch (err) {
+        mutate((prev) => {
+          const current = prev.boards[boardId];
+          return current
+            ? { ...prev, boards: { ...prev.boards, [boardId]: { ...current, settings: previous } } }
+            : prev;
+        });
+        setError(getFriendlyErrorMessage(err, "Could not save the board settings."));
+      }
+    })();
+  };
+
+  const writeBoardSettings = (
     boardId: string,
     patch: Partial<Board["settings"]>,
   ) =>

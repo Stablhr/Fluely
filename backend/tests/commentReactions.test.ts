@@ -645,3 +645,42 @@ describe('mentions follow the comments that were saved', () => {
     expect(await NotificationModel.countDocuments({userId: owner._id, type: 'mention'})).toBe(0);
   });
 });
+
+describe('board settings', () => {
+  function patchBoard(userId: Types.ObjectId, boardId: Types.ObjectId, body: object) {
+    const session = sessionFor(userId);
+    return request(app)
+      .patch(`/api/boards/${boardId.toString()}`)
+      .set('Cookie', session.cookie)
+      .set('X-CSRF-Token', session.csrf)
+      .send(body);
+  }
+
+  it('saves who may comment, which then decides who may react', async () => {
+    const {owner, board, card} = await setup({commentPermission: 'editors'});
+    const viewer = await createUser();
+    await addCollaborator(board._id, viewer._id, owner._id, 'viewer');
+    expect((await react(viewer._id, board._id, card._id, 'comment-1', THUMBS)).status).toBe(403);
+
+    const res = await patchBoard(owner._id, board._id, {settings: {commentPermission: 'members'}});
+    expect(res.status).toBe(200);
+    const stored = await BoardModel.findById(board._id).lean();
+    expect(stored?.settings).toMatchObject({commentPermission: 'members', selfJoin: false});
+    expect((await react(viewer._id, board._id, card._id, 'comment-1', THUMBS)).status).toBe(200);
+  });
+
+  it('lets only the owner change settings', async () => {
+    const {owner, board} = await setup();
+    const editor = await createUser();
+    await addCollaborator(board._id, editor._id, owner._id, 'editor');
+    const res = await patchBoard(editor._id, board._id, {settings: {commentPermission: 'everyone'}});
+    expectError(res, 403, 'FORBIDDEN');
+  });
+
+  it('refuses a board write built on an older revision', async () => {
+    const {owner, board} = await setup();
+    const res = await patchBoard(owner._id, board._id, {name: 'Renamed', expectedRevision: board.revision + 5});
+    expectError(res, 409, 'REVISION_CONFLICT');
+    expect((await BoardModel.findById(board._id).lean())?.name).toBe('Launch');
+  });
+});

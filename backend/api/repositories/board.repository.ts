@@ -57,6 +57,12 @@ export const boardRepository = {
     return BoardModel.updateOne({_id: id}, update, {session}).exec();
   },
 
+  addToListOrder: (boardId: Types.ObjectId, listId: Types.ObjectId, session?: ProductSession) =>
+    BoardModel.updateOne({_id: boardId}, {$push: {listOrder: listId}}, {session}).exec(),
+
+  removeFromListOrder: (boardId: Types.ObjectId, listId: Types.ObjectId, session?: ProductSession) =>
+    BoardModel.updateOne({_id: boardId}, {$pull: {listOrder: listId}}, {session}).exec(),
+
   setPublicSlug: (id: string, publicSlug: string | null) =>
     BoardModel.updateOne({_id: id}, {publicSlug, $inc: {revision: 1}}).exec(),
 

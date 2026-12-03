@@ -92,12 +92,9 @@ export const listService = {
 
       // `listOrder` on the board is the authoritative order, so a new list has to
       // be appended there or it would exist without a place in the sequence.
-      await boardRepository.update(
-        board._id.toString(),
-        {listOrder: [...board.listOrder, list._id]},
-        false,
-        session
-      );
+      // $push, not a rewrite of the array read before the transaction: a retried or
+      // concurrent create must not drop another list's id.
+      await boardRepository.addToListOrder(board._id, list._id, session);
 
       const activity = await activityService.log(session, {
         boardId: board._id,
@@ -246,13 +243,7 @@ export const listService = {
 
       // Drop the list from the board's order, or the board keeps pointing at a
       // list that no longer exists.
-      const remaining = board.listOrder.filter(id => id.toString() !== listId);
-      await boardRepository.update(
-        board._id.toString(),
-        {listOrder: remaining},
-        false,
-        session
-      );
+      await boardRepository.removeFromListOrder(board._id, doomed._id, session);
 
       await listRepository.delete(listId, board._id, session);
       // shortcut: the cards' uploaded files and mentions are not cleaned up here; the app archives

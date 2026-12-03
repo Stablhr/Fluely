@@ -28,7 +28,9 @@ jest.mock('../api/repositories/card.repository', () => ({
 jest.mock('../api/repositories/board.repository', () => ({
   boardRepository: {
     update: jest.fn(),
-    bumpRevision: jest.fn()
+    bumpRevision: jest.fn(),
+    addToListOrder: jest.fn(),
+    removeFromListOrder: jest.fn()
   }
 }));
 
@@ -184,12 +186,9 @@ describe('list writes', () => {
 
     await listService.create(ACTOR, board(4, [OTHER_LIST]), {name: 'To do'});
 
-    expect(mockedBoards.update).toHaveBeenCalledWith(
-      BOARD.toString(),
-      {listOrder: [OTHER_LIST, LIST]},
-      false,
-      undefined
-    );
+    // Appended in the database ($push), not by rewriting the order read before the write.
+    expect(mockedBoards.addToListOrder).toHaveBeenCalledWith(BOARD, LIST, undefined);
+    expect(mockedBoards.update).not.toHaveBeenCalled();
   });
 
   it('rejects a list that belongs to another board', async () => {
@@ -224,12 +223,7 @@ describe('list writes', () => {
 
     await listService.remove(ACTOR, board(4, [OTHER_LIST, LIST]), LIST.toString(), 4);
 
-    expect(mockedBoards.update).toHaveBeenCalledWith(
-      BOARD.toString(),
-      {listOrder: [OTHER_LIST]},
-      false,
-      undefined
-    );
+    expect(mockedBoards.removeFromListOrder).toHaveBeenCalledWith(BOARD, LIST, undefined);
     expect(mockedLists.delete).toHaveBeenCalledWith(LIST.toString(), BOARD, undefined);
   });
 });
