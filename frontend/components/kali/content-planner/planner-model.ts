@@ -179,6 +179,8 @@ export interface PostMoment {
   /** When it goes out (scheduled) or went out (posted); null when unknown. */
   at: Date | null
   label: string
+  /** Where it already went out: set for posted and partly posted posts. */
+  postedOn: Platform[]
 }
 
 /** The local wall-clock time a post is set for, from its date and time fields. */
@@ -197,6 +199,7 @@ function plannedAt(post: SocialPost): Date | null {
  */
 export function postMoment(post: SocialPost): PostMoment | null {
   const enabled = post.platforms.filter((p) => p.enabled)
+  const postedOn = enabled.filter((p) => p.status === 'posted').map((p) => p.platform)
   const latestPublished = enabled
     .map((p) => (p.status === 'posted' && p.publishedAt ? new Date(p.publishedAt) : null))
     .filter((d): d is Date => d !== null)
@@ -204,20 +207,20 @@ export function postMoment(post: SocialPost): PostMoment | null {
 
   // Its time came for a platform you post to yourself: that comes first.
   if (enabled.some((p) => p.status === 'reminder')) {
-    return { kind: 'reminder', at: plannedAt(post), label: 'Your turn to post' }
+    return { kind: 'reminder', at: plannedAt(post), label: 'Your turn to post', postedOn }
   }
 
   switch (post.status) {
     case 'scheduled':
-      return { kind: 'scheduled', at: plannedAt(post), label: 'Scheduled' }
+      return { kind: 'scheduled', at: plannedAt(post), label: 'Scheduled', postedOn }
     case 'publishing':
-      return { kind: 'publishing', at: plannedAt(post), label: 'Publishing' }
+      return { kind: 'publishing', at: plannedAt(post), label: 'Publishing', postedOn }
     case 'posted':
-      return { kind: 'posted', at: latestPublished ?? plannedAt(post), label: 'Posted' }
+      return { kind: 'posted', at: latestPublished ?? plannedAt(post), label: 'Posted', postedOn }
     case 'partially_published':
-      return { kind: 'partial', at: latestPublished, label: 'Partly posted' }
+      return { kind: 'partial', at: latestPublished, label: 'Partly posted', postedOn }
     case 'failed':
-      return { kind: 'failed', at: null, label: 'Failed' }
+      return { kind: 'failed', at: null, label: 'Failed', postedOn }
     default:
       return null
   }

@@ -10,8 +10,10 @@ import {
   columnForStatus,
   enabledPlatforms,
   platformColor,
+  platformLabel,
   postDate,
   postTitle,
+  statusLabel,
 } from './planner-model'
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
@@ -157,22 +159,27 @@ function IconButton({ label, onClick, children }: { label: string; onClick: () =
 function PostPill({ post, onClick }: { post: SocialPost; onClick: () => void }) {
   const platforms = enabledPlatforms(post)
   const dot = columnMeta(columnForStatus(post.status)).dot
-  const accent = platforms.length === 1 ? platformColor(platforms[0]) : platformColor(platforms[0] ?? 'facebook')
+  const status = statusLabel(post.status)
 
   return (
     <button
       type="button"
       onClick={onClick}
-      title={postTitle(post)}
+      title={`${postTitle(post)} · ${status}${platforms.length ? ` · ${platforms.map(platformLabel).join(', ')}` : ''}`}
       className="group flex w-full items-center gap-1.5 rounded px-1 py-0.5 text-left transition-colors duration-150 hover:bg-surface-alt"
     >
       <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} />
       {platforms.length > 0 && (
-        <span
-          className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full text-white"
-          style={{ background: accent }}
-        >
-          <PlatformIcon platform={platforms[0]} size={8} />
+        <span className="flex shrink-0 -space-x-0.5">
+          {platforms.map((platform) => (
+            <span
+              key={platform}
+              className="flex h-3.5 w-3.5 items-center justify-center rounded-full text-white ring-1 ring-surface"
+              style={{ background: platformColor(platform) }}
+            >
+              <PlatformIcon platform={platform} size={8} />
+            </span>
+          ))}
         </span>
       )}
       <span className="min-w-0 flex-1 truncate text-[11px] text-text-primary">{postTitle(post)}</span>
