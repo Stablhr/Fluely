@@ -18,6 +18,7 @@
   <img alt="Express" src="https://img.shields.io/badge/Express-4-2563eb?logo=express&logoColor=white" />
   <img alt="MongoDB" src="https://img.shields.io/badge/MongoDB-Mongoose_8-2563eb?logo=mongodb&logoColor=white" />
   <img alt="Vercel" src="https://img.shields.io/badge/Deployed_on-Vercel-2563eb?logo=vercel&logoColor=white" />
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-2563eb" /></a>
 </p>
 
 ---
@@ -241,7 +242,7 @@ and [backend/AGENTS.md](backend/AGENTS.md).
 
 ## 📄 License
 
-No license has been chosen yet, so all rights are reserved by the authors.
+Released under the [MIT License](LICENSE).
 
 The board and planner interface is adapted from [Stablhr/Kali](https://github.com/Stablhr/Kali), and
 the backend started from an Express + JWT auth boilerplate.
