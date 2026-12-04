@@ -1,301 +1,247 @@
-# Fluely — Projects and Social Content Planner
+<p align="center">
+  <img src="docs/assets/banner.png" alt="Fluely: a team task and content planner" width="100%" />
+</p>
 
-## 📖 Project Overview
+<p align="center">
+  <a href="https://fluely.vercel.app"><b>Live site</b></a> ·
+  <a href="#-features">Features</a> ·
+  <a href="#-run-it-locally">Run it locally</a> ·
+  <a href="#-constraints">Constraints</a> ·
+  <a href="#-important-info">Important info</a>
+</p>
 
-Fluely is a social media content planning and scheduling app. Plan posts across platforms on a
-calendar, board, or table; run collaborative boards with multiple views; and get an at-a-glance
-dashboard of what's coming up.
+<p align="center">
+  <img alt="Next.js" src="https://img.shields.io/badge/Next.js-16-2563eb?logo=nextdotjs&logoColor=white" />
+  <img alt="React" src="https://img.shields.io/badge/React-19-2563eb?logo=react&logoColor=white" />
+  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-5-2563eb?logo=typescript&logoColor=white" />
+  <img alt="Tailwind CSS" src="https://img.shields.io/badge/Tailwind_CSS-4-2563eb?logo=tailwindcss&logoColor=white" />
+  <img alt="Express" src="https://img.shields.io/badge/Express-4-2563eb?logo=express&logoColor=white" />
+  <img alt="MongoDB" src="https://img.shields.io/badge/MongoDB-Mongoose_8-2563eb?logo=mongodb&logoColor=white" />
+  <img alt="Vercel" src="https://img.shields.io/badge/Deployed_on-Vercel-2563eb?logo=vercel&logoColor=white" />
+</p>
 
-The app UI is ported from [Stablhr/Kali](https://github.com/Stablhr/Kali) and runs as a Next.js 16
-app behind a JWT auth boundary, with an Express.js + MongoDB API alongside it. Boards, lists, cards,
-collaborators, media, profiles, and notifications are stored on the server. Social posts and
-connected social accounts don't have backend routes yet, so they are kept in browser storage.
+---
 
-### Key Features
+## 💡 What it's about
 
-- **Dashboard** — At-a-glance overview of boards, due-soon items, and planner previews.
-- **Boards** — Kanban boards with Board, Calendar, Table, Timeline, and Map views; workspaces,
-  collaborators, email invitations, public boards, live updates (polling), archive, and activity.
-- **Cards** — Comments with mentions, attachments and image/video covers on Cloudinary (videos up
-  to 500 MB), autolinked URLs, inline embeds for YouTube, Vimeo, Google Drive, and video files, and
-  link cards. Done cards are cleaned up automatically after two days.
-- **Schedule** — Day-column planner of board cards by due date, with drag-and-drop between days and
-  an unscheduled pool.
-- **Social Posting** — Platform overview plus calendar, board (Idea → Posted), and table views over
-  one set of social posts, edited in a slide-over panel.
-- **Social** — Compose modal, bulk scheduling, analytics, media library, and account connection
-  (Facebook, LinkedIn, YouTube, TikTok).
-- **Notifications** — Bell for mentions and board invitations.
-- **Accounts** — Sign up, sign in, email verification, password reset, profile with avatar and
-  visibility settings, and a role-based admin area.
+Small teams lose track of work when tasks live in chat threads and spreadsheets. The team lead keeps
+asking "is this done yet?", and social posts go out late or not at all.
 
-## 🛠️ Tech Stack
+Fluely gives the team one place to work. Every task is a card on a shared board, with who it's
+assigned to, when it's due, files and comments. The same app plans and schedules social media posts,
+then publishes them to Facebook and LinkedIn at the chosen time. A team lead can open the board and
+see what everyone is doing without asking.
 
-### Frontend
+| Who | How they get in | What they can do |
+|-----|-----------------|------------------|
+| **Board owner** | Signs up and creates a board | Everything on the board: lists, cards, members, sharing, visibility, delete |
+| **Editor** | Invited by email to a board | Add and edit lists and cards, comment, upload files |
+| **Viewer** | Invited by email, or opens a public board link | Read the board and its cards |
+| **Admin** | Seeded account (`npm run seed:admin`) | The admin dashboard at `/admin/dashboard` |
 
-| Layer | Technology |
-|-------|------------|
-| Framework | Next.js 16 (App Router) |
-| UI library | React 19 |
-| Language | TypeScript 5 |
-| Build tool | Turbopack / Next build |
-| Styling | Tailwind CSS v4 + shadcn/ui |
-| Drag & drop | @hello-pangea/dnd |
-| Icons | Lucide React |
-| Server state | TanStack Query v5 |
-| HTTP | Axios |
-| Linter | ESLint |
+## ✨ Features
 
-### Backend
+**For the team**
+- **Boards with five views**: Board (Kanban drag and drop), Calendar, Table, Timeline and Map.
+- **Cards with everything in one place**: description, labels, members, due date, location, cover
+  image or video, file and video attachments, and threaded comments with @mentions and reactions.
+- **Videos play inside the card**: uploaded videos and YouTube, Vimeo, Google Drive or video links
+  play right in the card.
+- **Filter by member, label or due date**, so a lead can see one person's tasks at a glance.
+- **Live updates**: boards refresh every few seconds, so everyone sees each other's changes.
 
-| Layer | Technology |
-|-------|------------|
-| Framework | Express.js |
-| Database | MongoDB via Mongoose |
-| Auth | jsonwebtoken, HTTP-only cookie rotation, bcrypt |
-| Validation | Zod (DTO pattern) |
-| Email | Nodemailer |
-| Uploads | multer (in-memory) → Cloudinary |
-| Logging | Pino |
-| Security | Helmet, CORS, express-rate-limit |
+**For planning and posting**
+- **Schedule**: a day-column planner (today, 3 days, week, month, year) where cards are dragged onto a day.
+- **Social Posting**: calendar, board and table views over all posts, with per-platform counts.
+- **Publishing** to Facebook Pages and LinkedIn at the scheduled time, with retries and failure
+  notifications. TikTok and YouTube are built in but still waiting on platform approval.
 
-## 📁 Project Structure
+**Across the app**
+- **Dashboard** with open tasks, what's due this week, overdue work, and upcoming posts.
+- **Workspaces, invitations and notifications** (in-app bell plus email).
+- **Accounts**: sign up with email verification, password reset, profile with avatar, light and dark theme.
 
-```
-fluely/
-├── frontend/
-│   ├── app/
-│   │   ├── (app)/                # Authenticated app — owns /
-│   │   │   ├── boards/           # /boards, /boards/[boardId]
-│   │   │   ├── content-planner/  # /content-planner (Social Posting)
-│   │   │   ├── dev/              # Contrast test page
-│   │   │   ├── planner/          # /planner → redirects to /schedule
-│   │   │   ├── schedule/         # /schedule
-│   │   │   ├── settings/         # /settings (profile, account)
-│   │   │   └── layout.tsx        # Auth guard, .kali-app wrapper, providers
-│   │   ├── (admin)/              # /admin/dashboard (parallel routes)
-│   │   ├── (auth)/               # sign-in, sign-up, forgot/reset, verify
-│   │   ├── (public)/             # /landing, /docs
-│   │   ├── invite/               # Board invitation landing
-│   │   ├── globals.css           # Tailwind entry + shadcn tokens
-│   │   └── kali.css              # App design system, scoped to .kali-app
-│   ├── components/
-│   │   ├── kali/                 # Ported app components
-│   │   │   ├── boards/           # Boards, lists, cards & views
-│   │   │   ├── card-modal/       # Card detail modal & fields
-│   │   │   ├── content-planner/  # Social Posting: overview, calendar/board/table
-│   │   │   ├── dashboard/        # Home dashboard
-│   │   │   ├── dev/              # Contrast test page
-│   │   │   ├── layout/           # Sidebar, app shell, top bar, notifications
-│   │   │   ├── settings/         # Settings, avatar crop
-│   │   │   ├── planner/          # Day-column schedule planner
-│   │   │   ├── shared/           # Buttons, inputs, modals, skeletons
-│   │   │   └── social/           # Compose, analytics, media library
-│   │   └── ui/                   # shadcn/ui primitives
-│   ├── lib/
-│   │   ├── api/                  # Axios client; auth, account, media, embed APIs; error mapping
-│   │   ├── auth/                 # Redirect utilities
-│   │   ├── hooks/                # useMeQuery, useLogout
-│   │   ├── kali/                 # Store, board API modules, realtime polling, utils
-│   │   └── provider/             # ReactQueryProvider
-│   ├── public/assets/            # Static assets & logos
-│   └── .env.example
-└── backend/
-    ├── api/
-    │   ├── config/               # DB connection, env schema, Cloudinary client
-    │   ├── constants/            # Shared constants
-    │   ├── controllers/          # Route handlers
-    │   ├── dtos/                 # Zod validation schemas
-    │   ├── logging/              # Pino logger
-    │   ├── middleware/           # Auth, CSRF, board access, upload, rate limit, sanitize
-    │   ├── models/               # Users, workspaces, boards, lists, cards, media, notifications
-    │   ├── repositories/         # Data access layer
-    │   ├── routes/               # Express router definitions
-    │   ├── services/             # Business logic
-    │   ├── templates/            # HTML email templates
-    │   └── utils/                # Error, crypto, pagination, serialization
-    ├── scripts/                  # Admin seed + one-off migrations
-    ├── tests/                    # Jest suites
-    ├── .env.example
-    └── package.json
-```
+| Dashboard | Board |
+|-----------|-------|
+| <img src="docs/assets/screenshot-dashboard.jpg" alt="Dashboard with task stats and upcoming posts" /> | <img src="docs/assets/screenshot-board.jpg" alt="Kanban board with lists and cards" /> |
+| **Card details** | **Social Posting** |
+| <img src="docs/assets/screenshot-card.jpg" alt="Card modal with description, comments and details" /> | <img src="docs/assets/screenshot-social.jpg" alt="Social posting calendar across platforms" /> |
 
-## ⚙️ Prerequisites
+<sub>Screenshots use fictional demo data.</sub>
 
-- Node.js 18+
-- npm
-- Git
-- MongoDB instance (local or Atlas)
-- SMTP credentials (e.g. Gmail, Resend, Mailtrap)
-- A Cloudinary account (uploaded files are stored there, never on local disk)
+## 🧰 Skills and technologies
 
-## 🚀 Getting Started
+| Area | What we used and why |
+|------|----------------------|
+| **Frontend** | Next.js 16 (App Router), React 19 and TypeScript 5 for a typed, fast app. Tailwind CSS v4 with our own design tokens, `@hello-pangea/dnd` for drag and drop, TanStack Query for server state, Axios for API calls |
+| **Backend** | Express.js and MongoDB (Mongoose 8) with a routes → controllers → services → repositories layout. Zod checks every request body |
+| **Security** | JWT access and refresh tokens in HTTP-only cookies, bcrypt password hashing, CSRF tokens, Helmet, CORS allow-list, rate limits backed by MongoDB, input sanitizing, encrypted social tokens |
+| **Media** | Cloudinary for every upload (nothing is stored on our server). Large videos upload in chunks straight from the browser |
+| **Social** | OAuth with Meta, LinkedIn, TikTok and Google; Upstash QStash for exact-time publishing |
+| **Email** | Nodemailer with HTML templates for verification, password reset and invitations |
+| **Testing** | 234 Jest tests across 13 backend suites (in-memory MongoDB) and 19 Vitest frontend tests. GitHub Actions runs lint, build and tests on every push |
+| **Deployment** | Two Vercel projects: the frontend and the API, with a daily cron job |
 
-### 1. Clone the repository
+## 🚧 Constraints
 
-```bash
-git clone https://github.com/Stablhr/Fluely.git
-cd fluely
-```
+Limits that exist on purpose:
 
-### 2. Set up the Backend
+| Limit | Value | Why |
+|-------|-------|-----|
+| File size per upload | 500 MB (`MEDIA_MAX_FILE_SIZE_MB`) | Keeps Cloudinary usage in check |
+| Storage per account | 2 GB (`MEDIA_QUOTA_MB`) | One account can't fill the shared Cloudinary plan |
+| Avatar size | 5 MB | Avatars are small images |
+| Password | 8+ characters with upper, lower, digit and symbol | Basic protection against guessing |
+| Sign-in attempts | 10 per 15 minutes | Slows down password guessing |
+| Emails to one address | 5 per hour | Stops the app being used to spam someone |
+| Link previews per text | 3 | Keeps a card fast to open |
+| Done cards | Removed after 2 days (`DONE_CARD_RETENTION_DAYS`) | Keeps boards tidy |
 
-```bash
-cd backend
-npm install
-cp .env.example .env
-```
+Known limitations:
+- **Live updates use polling**, not websockets, because Vercel's serverless functions can't hold
+  open connections. Changes appear within a few seconds instead of instantly.
+- **Facebook can only post to Pages**, not personal profiles. That's a Meta API rule.
+- **TikTok and YouTube publishing** run in dry-run mode until the platforms approve the app.
+- **Without QStash**, production posts go out with the daily cron instead of at the exact minute.
+- **The media library** in Social Posting is still stored in the browser only.
 
-Fill in `MONGO_URI`, `JWT_SECRET`, `JWT_REFRESH_SECRET`, the SMTP values, and the
-three `CLOUDINARY_*` credentials — see `backend/.env.example` for the full list.
-Generate secrets with:
+## 🚀 Run it locally
 
-```bash
-node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
-```
+**You need:** Node.js 18+, npm, Git, a MongoDB database (local or Atlas), SMTP credentials (e.g.
+Gmail, Resend, Mailtrap) and a Cloudinary account.
 
-Then seed an admin account and start the server:
+1. **Clone the repository**
 
-```bash
-npm run seed:admin
-npm run dev
-```
+   ```bash
+   git clone https://github.com/Stablhr/Fluely.git
+   cd Fluely
+   ```
 
-The API runs at `http://localhost:5000`.
+2. **Set up the backend**
 
-### 3. Set up the Frontend
+   ```bash
+   cd backend
+   npm install
+   cp .env.example .env
+   ```
 
-Open a new terminal:
+   Fill in `MONGO_URI`, `JWT_SECRET`, `JWT_REFRESH_SECRET`, the `SMTP_*` values and the three
+   `CLOUDINARY_*` keys. `backend/.env.example` lists every setting. Generate secrets with:
 
-```bash
-cd frontend
-npm install
-cp .env.example .env
-```
+   ```bash
+   node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
+   ```
 
-`NEXT_PUBLIC_API_URL` defaults to `http://localhost:5000/api`. The backend must be running: boards
-and accounts are loaded from it.
+   Then create an admin account and start the API on `http://localhost:5000`:
 
-```bash
-npm run dev
-```
+   ```bash
+   npm run seed:admin
+   npm run dev
+   ```
 
-The app runs at `http://localhost:3000`. Sign in at `/sign-in`; the planner itself is at `/` and
-requires a session. The marketing page is at `/landing`.
+3. **Set up the frontend** (in a second terminal)
 
-### 4. Deploy
+   ```bash
+   cd frontend
+   npm install
+   cp .env.example .env
+   npm run dev
+   ```
 
-Both halves are deployable to Vercel (`backend/vercel.json` covers the API). Set the same
-environment variables in each Vercel project, and deploy them independently. `backend/vercel.json`
-also schedules the daily done-card cleanup cron; set `CRON_SECRET` so only Vercel can call it.
+   `NEXT_PUBLIC_API_URL` already points to `http://localhost:5000/api`. Open
+   `http://localhost:3000`, sign up, and verify your email. The public landing page is at `/landing`.
 
-## 📜 Available Scripts
+4. **Run the tests**
 
-### Backend
+   ```bash
+   cd backend && npm test     # Jest, uses an in-memory MongoDB
+   cd frontend && npm test    # Vitest
+   ```
 
-| Command | Description |
-|---------|-------------|
-| `npm run dev` | Start dev server with hot reload |
-| `npm run build` | Compile TypeScript |
-| `npm start` | Start the production server |
-| `npm run seed:admin` | Seed an admin account |
-| `npm run migrate:media-to-cloudinary` | One-off: upload legacy local files to Cloudinary |
-| `npm run lint` | Run ESLint |
-| `npm test` | Run the Jest suites in `tests/` |
+**Gotchas**
+- Set `RATE_LIMIT_ENABLED=false` while testing locally, or repeated sign-ins will lock you out for 15 minutes.
+- Another app on localhost signing you out? Set a unique `COOKIE_PREFIX` in `backend/.env`.
+- Social publishing is optional. Platforms default to `dryrun`. See
+  [docs/SOCIAL_SCHEDULING_SETUP.md](docs/SOCIAL_SCHEDULING_SETUP.md) to connect real accounts.
 
-### Frontend
+<details>
+<summary><b>All scripts</b></summary>
 
-| Command | Description |
-|---------|-------------|
-| `npm run dev` | Start the Next.js dev server |
-| `npm run build` | Type-check and build for production |
-| `npm start` | Start the production server |
-| `npm run lint` | Run ESLint |
+| Backend | Does |
+|---------|------|
+| `npm run dev` | Start the API with hot reload |
+| `npm run build` / `npm start` | Compile TypeScript / run the build |
+| `npm run seed:admin` | Create the admin account from `SEED_ADMIN_*` |
+| `npm run migrate:media-to-cloudinary` | One-off: move old local files to Cloudinary |
+| `npm run migrate:card-positions` | One-off: backfill card positions |
+| `npm run fix:slug-index` | One-off: repair the public board slug index |
+| `npm run lint` / `npm test` | ESLint / Jest |
+
+| Frontend | Does |
+|----------|------|
+| `npm run dev` | Start Next.js |
+| `npm run build` / `npm start` | Production build / serve it |
+| `npm run lint` / `npm test` | ESLint / Vitest |
 | `npx tsc --noEmit` | Type-check only |
 
-## 🌿 Git Branching Workflow
+</details>
 
-### Branch Structure
+## 📌 Important info
 
-```
-production                         # default branch — what is deployed
-└── development                    # integration branch — day-to-day work lands here
-    ├── feature/<short-description>
-    ├── fix/<short-description>
-    └── chore/<short-description>  # (configs, deps, refactors)
-hotfix/<short-description>         # urgent fixes, branched from production
-```
-
-| Type | Branch from | Pattern | Example |
-|------|-------------|---------|---------|
-| Feature | `development` | `feature/<short-description>` | `feature/content-planner` |
-| Bug Fix | `development` | `fix/<short-description>` | `fix/sidebar-tooltip` |
-| Chore | `development` | `chore/<short-description>` | `chore/update-deps` |
-| Hotfix | `production` | `hotfix/<short-description>` | `hotfix/login-redirect` |
-
-`main` is a leftover from before this workflow and is no longer updated — don't branch from it or
-merge into it.
-
-### Starting a new feature
-
-```bash
-# 1. Make sure development is up to date
-git checkout development
-git pull origin development
-
-# 2. Create your branch
-git checkout -b feature/content-planner
-
-# 3. Work on your changes, then commit
-git add .
-git commit -m "feat: add content planner calendar"
-
-# 4. Push your branch
-git push origin feature/content-planner
-```
-
-### Merging
-
-1. Open a Pull Request from your branch into `development` and get it reviewed. CI (build and lint
-   for both projects, plus the backend tests) runs on every push and pull request.
-2. When `development` is ready to ship, open a Pull Request from `development` into `production`.
-3. A `hotfix/...` branch goes into `production` first, then gets merged back into `development` so
-   the two don't drift.
-
-## 📝 Commit Message Convention
-
-This project follows [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/):
+### Project structure
 
 ```
-<type>[optional scope]: <description>
+Fluely/
+├── frontend/                 # Next.js app
+│   ├── app/
+│   │   ├── (app)/            # Signed-in app: dashboard, boards, schedule, social posting, settings
+│   │   ├── (auth)/           # Sign in, sign up, verify email, reset password
+│   │   ├── (admin)/          # Admin dashboard
+│   │   ├── (public)/         # Landing, docs, privacy, terms
+│   │   └── kali.css          # App design system
+│   ├── components/kali/      # App UI: boards, card modal, planner, social, layout
+│   └── lib/                  # API client, store, hooks, utilities
+├── backend/                  # Express API
+│   ├── api/
+│   │   ├── routes/ → controllers/ → services/ → repositories/ → models/
+│   │   ├── dtos/             # Zod request schemas
+│   │   ├── middleware/       # Auth, CSRF, board access, rate limits, uploads
+│   │   └── templates/        # Email templates
+│   ├── scripts/              # Admin seed and one-off migrations
+│   └── tests/                # Jest suites
+└── docs/                     # Setup guides, brand files, README images
 ```
 
-| Type | Description |
-|------|-------------|
-| `feat` | New feature |
-| `fix` | Bug fix |
-| `chore` | Maintenance, deps, config |
-| `style` | Formatting, no logic change |
-| `refactor` | Code restructure, no behavior change |
-| `perf` | Performance improvement |
-| `test` | Adding or updating tests |
-| `docs` | Documentation updates |
-| `revert` | Revert a previous commit |
+### Deployment
 
-Examples:
+Production runs on Vercel as two projects, deployed automatically from the `production` branch:
+- **Frontend** at [fluely.vercel.app](https://fluely.vercel.app). It sets `NEXT_PUBLIC_API_URL=/api`
+  and `API_PROXY_ORIGIN` to the backend, so API calls stay on the same site and cookies stay first-party.
+- **Backend** with the same variables as `backend/.env`. `backend/vercel.json` schedules the daily
+  done-card cleanup. Set `CRON_SECRET` so only Vercel can call it.
 
-```bash
-git commit -m "feat: make content planner calendar resizable"
-git commit -m "fix(sidebar): keep tooltip aligned on collapse"
-git commit -m "chore: update react to v19"
-git commit -m "docs: update README setup steps"
-```
+### Security notes
 
-## 🤝 Contributing
+- Never commit `.env` files. Only the `.env.example` files are tracked.
+- `SOCIAL_TOKEN_KEY` encrypts connected social accounts. Don't change it after accounts are
+  connected, or they'll have to reconnect.
+- Tokens live in HTTP-only cookies, never in `localStorage`.
 
-Branch off `development` using the branch naming above. Follow the commit message convention. Open a
-Pull Request into `development` and request a code review before merging.
+### Branches and commits
 
-More detail for agents and contributors lives in [AGENTS.md](./AGENTS.md) and
-[frontend/AGENTS.md](./frontend/AGENTS.md).
+- `production` is what's deployed. `development` is where day-to-day work lands.
+- Branch from `development` as `feature/…`, `fix/…` or `chore/…`, and open a pull request back into it.
+  Urgent fixes branch from `production` as `hotfix/…` and get merged back into `development`.
+- `main` is a leftover and no longer updated.
+- Commits follow [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/)
+  (`feat:`, `fix:`, `docs:`, `chore:` …). See [.github/COMMIT_CONVENTION.md](.github/COMMIT_CONVENTION.md).
 
+More detail for contributors lives in [AGENTS.md](AGENTS.md), [frontend/AGENTS.md](frontend/AGENTS.md)
+and [backend/AGENTS.md](backend/AGENTS.md).
+
+## 📄 License
+
+No license has been chosen yet, so all rights are reserved by the authors.
+
+The board and planner interface is adapted from [Stablhr/Kali](https://github.com/Stablhr/Kali), and
+the backend started from an Express + JWT auth boilerplate.
