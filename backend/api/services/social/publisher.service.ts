@@ -375,5 +375,9 @@ export async function publishDueJobs(batchSize = 20, budgetMs = SWEEP_BUDGET_MS)
       }
     }
   }
+  // Keep Instagram Login tokens alive even when nothing is being posted.
+  await socialAccountService.renewExpiringTokens().catch(error =>
+    logger.warn({err: error}, 'Instagram token renewal failed')
+  );
   return {processed: seen.length};
 }

@@ -170,8 +170,9 @@ function PostPill({ post, onClick }: { post: SocialPost; onClick: () => void }) 
     >
       <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} />
       {platforms.length > 0 && (
-        <span className="flex shrink-0 -space-x-0.5">
-          {platforms.map((platform) => (
+        // Two icons at most, so the title keeps room in a narrow day cell; the rest is "+N".
+        <span className="flex shrink-0 items-center -space-x-0.5">
+          {platforms.slice(0, 2).map((platform) => (
             <span
               key={platform}
               className="flex h-3.5 w-3.5 items-center justify-center rounded-full text-white ring-1 ring-surface"
@@ -180,6 +181,9 @@ function PostPill({ post, onClick }: { post: SocialPost; onClick: () => void }) 
               <PlatformIcon platform={platform} size={8} />
             </span>
           ))}
+          {platforms.length > 2 && (
+            <span className="pl-1.5 text-[9.5px] font-semibold text-text-muted">+{platforms.length - 2}</span>
+          )}
         </span>
       )}
       <span className="min-w-0 flex-1 truncate text-[11px] text-text-primary">{postTitle(post)}</span>
