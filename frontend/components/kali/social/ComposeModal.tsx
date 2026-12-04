@@ -21,7 +21,7 @@ import LinkCard from '../shared/LinkCard'
 import { findFirstPreview, parseLinkLine } from '@/lib/kali/utils/embed'
 import { SCHEDULE_RESULT_EVENT, type ScheduleResultEventDetail } from '@/lib/kali/api/social-posts'
 
-const ALL_PLATFORMS: Platform[] = ['youtube', 'facebook', 'tiktok', 'linkedin']
+const ALL_PLATFORMS: Platform[] = ['youtube', 'facebook', 'tiktok', 'instagram', 'linkedin']
 
 function PlatformChip({ platform, enabled, onToggle }: {
   platform: Platform

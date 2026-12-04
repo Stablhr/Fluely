@@ -92,7 +92,7 @@ function emptyDraft(defaultDate?: string, defaultTime?: string): Draft {
     title: '',
     caption: '',
     status: 'draft',
-    platforms: ['facebook'],
+    platforms: ['instagram'],
     date: defaultDate ?? '',
     time: defaultTime ?? '',
     tags: '',

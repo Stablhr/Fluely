@@ -83,7 +83,7 @@ export default function ContentPlanner() {
         caption: '',
         platforms: [
           {
-            platform: 'facebook',
+            platform: 'instagram',
             enabled: true,
             status: 'pending',
             caption: '',

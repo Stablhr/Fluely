@@ -30,7 +30,7 @@ asking "is this done yet?", and social posts go out late or not at all.
 
 Fluely gives the team one place to work. Every task is a card on a shared board, with who it's
 assigned to, when it's due, files and comments. The same app plans and schedules social media posts,
-then publishes them to Facebook and LinkedIn at the chosen time. A team lead can open the board and
+then publishes them to Facebook, Instagram and LinkedIn at the chosen time. A team lead can open the board and
 see what everyone is doing without asking.
 
 | Who | How they get in | What they can do |
@@ -54,7 +54,7 @@ see what everyone is doing without asking.
 **For planning and posting**
 - **Schedule**: a day-column planner (today, 3 days, week, month, year) where cards are dragged onto a day.
 - **Social Posting**: calendar, board and table views over all posts, with per-platform counts.
-- **Publishing** to Facebook Pages and LinkedIn at the scheduled time, with retries and failure
+- **Publishing** to Facebook Pages, Instagram professional accounts and LinkedIn at the scheduled time, with retries and failure
   notifications. TikTok and YouTube are built in but still waiting on platform approval.
 
 **Across the app**
@@ -78,9 +78,9 @@ see what everyone is doing without asking.
 | **Backend** | Express.js and MongoDB (Mongoose 8) with a routes → controllers → services → repositories layout. Zod checks every request body |
 | **Security** | JWT access and refresh tokens in HTTP-only cookies, bcrypt password hashing, CSRF tokens, Helmet, CORS allow-list, rate limits backed by MongoDB, input sanitizing, encrypted social tokens |
 | **Media** | Cloudinary for every upload (nothing is stored on our server). Large videos upload in chunks straight from the browser |
-| **Social** | OAuth with Meta, LinkedIn, TikTok and Google; Upstash QStash for exact-time publishing |
+| **Social** | OAuth with Meta (Facebook and Instagram), Instagram Login, LinkedIn, TikTok and Google; Upstash QStash for exact-time publishing |
 | **Email** | Nodemailer with HTML templates for verification, password reset and invitations |
-| **Testing** | 234 Jest tests across 13 backend suites (in-memory MongoDB) and 19 Vitest frontend tests. GitHub Actions runs lint, build and tests on every push |
+| **Testing** | 239 Jest tests across 13 backend suites (in-memory MongoDB) and 22 Vitest frontend tests. GitHub Actions runs lint, build and tests on every push |
 | **Deployment** | Two Vercel projects: the frontend and the API, with a daily cron job |
 
 ## 🚧 Constraints
@@ -101,7 +101,8 @@ Limits that exist on purpose:
 Known limitations:
 - **Live updates use polling**, not websockets, because Vercel's serverless functions can't hold
   open connections. Changes appear within a few seconds instead of instantly.
-- **Facebook can only post to Pages**, not personal profiles. That's a Meta API rule.
+- **Facebook can only post to Pages**, not personal profiles, and **Instagram only to professional
+  (Business or Creator) accounts**, with an image or video. Those are Meta API rules.
 - **TikTok and YouTube publishing** run in dry-run mode until the platforms approve the app.
 - **Without QStash**, production posts go out with the daily cron instead of at the exact minute.
 - **The media library** in Social Posting is still stored in the browser only.
