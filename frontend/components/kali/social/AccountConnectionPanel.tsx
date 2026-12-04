@@ -181,7 +181,8 @@ export default function AccountConnectionPanel({ returnTo = 'planner' }: { retur
         return (
           <section key={platform.platform} className="rounded-lg border border-border bg-surface p-3">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-2">
+              {/* Badges wrap under the name in a narrow panel instead of sliding under the button. */}
+              <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
                 <PlatformIcon
                   platform={platform.platform}
                   size={16}
