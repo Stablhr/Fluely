@@ -35,9 +35,9 @@ export default function DashboardView() {
   const today = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
 
   return (
-    <div className="scroll-slim h-full overflow-y-auto">
-      <div className="mx-auto w-full max-w-[1280px] p-4 sm:p-6 lg:px-8 lg:py-7">
-        <header className="animate-rise flex flex-wrap items-end justify-between gap-4">
+    <div className="scroll-slim h-full overflow-y-auto lg:overflow-hidden">
+      <div className="mx-auto flex w-full max-w-[1280px] flex-col p-4 sm:p-5 lg:h-full lg:min-h-0 lg:px-8 lg:py-6">
+        <header className="animate-rise flex shrink-0 flex-wrap items-end justify-between gap-3">
           <div>
             <p className="text-[13px] font-medium text-text-muted">{today}</p>
             <h1 className="mt-1 text-balance text-display text-text-primary">
@@ -65,7 +65,7 @@ export default function DashboardView() {
         </header>
 
         <h2 className="sr-only">Overview</h2>
-        <div className="stagger mt-6 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <div className="stagger mt-4 grid shrink-0 grid-cols-2 gap-3 xl:grid-cols-4">
           <KpiCard
             href="/boards"
             icon={ListTodo}
@@ -97,12 +97,12 @@ export default function DashboardView() {
           />
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-4 sm:mt-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-          <div className="stagger flex min-w-0 flex-col gap-4">
+        <div className="mt-4 grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="stagger flex min-h-0 min-w-0 flex-col gap-4">
             <WorkloadChart week={d.week} />
             <DueSoonList groups={d.dueGroups} boards={d.boards} />
           </div>
-          <div className="stagger flex min-w-0 flex-col gap-4">
+          <div className="stagger flex min-h-0 min-w-0 flex-col gap-4">
             <UpcomingPosts posts={d.upcomingPosts} />
             <RecentBoardsList boards={d.recentBoards} />
           </div>

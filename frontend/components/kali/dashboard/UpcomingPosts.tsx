@@ -23,7 +23,7 @@ function when(post: SocialPost): string {
 /** The next social posts on the calendar, so content sits next to the work. */
 export default function UpcomingPosts({ posts }: { posts: SocialPost[] }) {
   return (
-    <Panel>
+    <Panel className="min-h-0 flex-1">
       <Panel.Header
         icon={Send}
         title="Upcoming posts"
@@ -44,7 +44,7 @@ export default function UpcomingPosts({ posts }: { posts: SocialPost[] }) {
           }
         />
       ) : (
-        <ul className="flex-1 py-1">
+        <ul className="scroll-slim min-h-0 flex-1 overflow-y-auto py-1">
           {posts.map((post) => (
             <li key={post.id}>
               <Link

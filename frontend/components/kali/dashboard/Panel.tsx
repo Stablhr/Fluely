@@ -19,7 +19,7 @@ import { ArrowRight } from 'lucide-react'
 
 function Root({ children, className = '' }: { children: ReactNode; className?: string }) {
   return (
-    <section className={`flex flex-col rounded-card border border-border bg-surface shadow-card ${className}`}>
+    <section className={`flex min-h-0 flex-col overflow-hidden rounded-card border border-border bg-surface shadow-card ${className}`}>
       {children}
     </section>
   )
@@ -37,7 +37,7 @@ function Header({
   action?: ReactNode
 }) {
   return (
-    <header className="flex items-start gap-3 border-b border-border px-5 py-3.5">
+    <header className="flex shrink-0 items-start gap-3 border-b border-border px-5 py-3">
       {Icon && (
         <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-chip bg-surface-alt text-text-secondary">
           <Icon size={15} aria-hidden />
@@ -53,7 +53,7 @@ function Header({
 }
 
 function Body({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`flex-1 px-5 py-4 ${className}`}>{children}</div>
+  return <div className={`min-h-0 flex-1 overflow-y-auto px-5 py-4 ${className}`}>{children}</div>
 }
 
 /** A header action that goes somewhere ("View all →"). */
@@ -82,7 +82,7 @@ function Empty({
   action?: ReactNode
 }) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center px-6 py-10 text-center">
+    <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-6 py-8 text-center">
       <span className="flex h-10 w-10 items-center justify-center rounded-card border border-border bg-surface-alt text-text-muted">
         <Icon size={18} aria-hidden />
       </span>

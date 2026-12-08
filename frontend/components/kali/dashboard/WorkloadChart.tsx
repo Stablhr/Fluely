@@ -21,20 +21,20 @@ export default function WorkloadChart({ week }: { week: DayLoad[] }) {
       : `${total} task${total === 1 ? '' : 's'} due in the next seven days; the busiest day is ${busiest.weekday} ${busiest.day} with ${busiest.count}.`
 
   return (
-    <Panel>
+    <Panel className="shrink-0">
       <Panel.Header
         icon={BarChart3}
         title="Workload"
         description="Tasks due over the next seven days"
         action={<Panel.Link href="/schedule">Open schedule</Panel.Link>}
       />
-      <Panel.Body>
+      <Panel.Body className="py-3">
         <p className="sr-only">{summary}</p>
-        <div aria-hidden className="grid h-44 grid-cols-7 items-end gap-2 sm:gap-3">
+        <div aria-hidden className="grid h-32 grid-cols-7 items-end gap-2 sm:h-36 sm:gap-3">
           {week.map((d, i) => {
             const pct = d.count === 0 ? 0 : Math.max(8, (d.count / max) * 100)
             return (
-              <div key={d.iso} className="flex h-full flex-col items-center justify-end gap-1.5">
+              <div key={d.iso} className="flex h-full flex-col items-center justify-end gap-1">
                 <span className={`text-[11px] font-medium tabular-nums ${d.count ? 'text-text-secondary' : 'text-text-muted'}`}>
                   {d.count}
                 </span>
@@ -64,7 +64,7 @@ export default function WorkloadChart({ week }: { week: DayLoad[] }) {
             </div>
           ))}
         </div>
-        <p className="mt-3 text-[12px] text-text-muted" aria-hidden>
+        <p className="mt-2 truncate text-[12px] text-text-muted" aria-hidden title={summary}>
           {summary}
         </p>
       </Panel.Body>
