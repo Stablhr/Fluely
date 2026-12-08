@@ -22,7 +22,7 @@ export default function DueSoonList({
   boards: Record<string, Board>
 }) {
   return (
-    <Panel>
+    <Panel className="min-h-0 flex-1">
       <Panel.Header
         icon={AlarmClock}
         title="Due soon"
@@ -36,7 +36,7 @@ export default function DueSoonList({
           description="No open tasks have a due date. Add due dates on cards to see them here."
         />
       ) : (
-        <div className="flex-1 py-1">
+        <div className="scroll-slim min-h-0 flex-1 overflow-y-auto py-1">
           {groups.map((group) => {
             const style = GROUP_STYLE[group.key]
             const Icon = style.icon

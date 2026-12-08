@@ -29,7 +29,7 @@ export default function KpiCard({
   return (
     <Link
       href={href}
-      className={`hover-lift group flex flex-col rounded-card border bg-surface p-4 shadow-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary sm:p-5 ${
+      className={`hover-lift group flex flex-col rounded-card border bg-surface p-4 shadow-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
         attention ? 'border-danger/40' : 'border-border hover:border-border-strong'
       }`}
     >
@@ -45,7 +45,7 @@ export default function KpiCard({
       </span>
       {/* The animated digits are hidden from assistive tech, which reads the
           final value instead of an in-between frame. */}
-      <span className="mt-2 text-stat text-text-primary">
+      <span className="mt-1.5 text-stat text-text-primary">
         <span aria-hidden>{shown}</span>
         <span className="sr-only">{value}</span>
       </span>

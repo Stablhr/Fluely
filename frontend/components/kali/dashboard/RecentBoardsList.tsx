@@ -20,7 +20,7 @@ function relativeTime(iso: string): string {
 
 export default function RecentBoardsList({ boards }: { boards: Board[] }) {
   return (
-    <Panel>
+    <Panel className="min-h-0 flex-1">
       <Panel.Header icon={Clock3} title="Recent boards" action={<Panel.Link href="/boards">All</Panel.Link>} />
       {boards.length === 0 ? (
         <Panel.Empty
@@ -29,7 +29,7 @@ export default function RecentBoardsList({ boards }: { boards: Board[] }) {
           description="Create a board to start planning your work."
         />
       ) : (
-        <ul className="flex-1 py-1">
+        <ul className="scroll-slim min-h-0 flex-1 overflow-y-auto py-1">
           {boards.map((board) => (
             <li key={board.id}>
               <Link
