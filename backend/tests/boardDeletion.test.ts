@@ -1,7 +1,7 @@
 import jwt from 'jsonwebtoken';
 import mongoose, {Types} from 'mongoose';
 import request from 'supertest';
-import {MongoMemoryServer} from 'mongodb-memory-server-core';
+import {MongoMemoryReplSet} from 'mongodb-memory-server-core';
 
 jest.mock('../api/services/cloudinary.service', () => ({
   uploadToCloudinary: jest.fn(),
@@ -32,10 +32,11 @@ import {deleteFromCloudinary} from '../api/services/cloudinary.service';
 
 jest.setTimeout(30_000);
 
-let mongo: MongoMemoryServer;
+// A replica set, as in production, so transactional writes run for real.
+let mongo: MongoMemoryReplSet;
 
 beforeAll(async () => {
-  mongo = await MongoMemoryServer.create();
+  mongo = await MongoMemoryReplSet.create({replSet: {count: 1}});
   await mongoose.connect(mongo.getUri(), {autoIndex: false});
 }, 120_000);
 
@@ -132,5 +133,36 @@ describe('deleting a board with files', () => {
 
     expect(deleteFromCloudinary).toHaveBeenCalledWith('fluely/boards/clip', 'video');
     expect(await MediaAttachmentModel.countDocuments({boardId: board._id})).toBe(0);
+  });
+});
+
+describe('removing a member', () => {
+  it('lets the owner remove a collaborator', async () => {
+    const {owner, member, board} = await sharedBoard();
+    const row = await BoardCollaboratorModel.findOne({boardId: board._id, userId: member._id});
+    const res = await as(owner._id).del(`/api/boards/${board._id}/collaborators/${row!._id}`);
+    expect(res.status).toBe(200);
+    expect(ids(await as(member._id).get('/api/boards?scope=accessible'))).toEqual([]);
+  });
+});
+
+describe('leaving a board', () => {
+  it('drops the board from the member’s list and keeps it for the owner', async () => {
+    const {owner, member, board} = await sharedBoard();
+
+    const left = await as(member._id).del(`/api/boards/${board._id}/membership`);
+    expect(left.status).toBe(200);
+
+    expect(ids(await as(member._id).get('/api/boards?scope=accessible'))).toEqual([]);
+    expect(ids(await as(owner._id).get('/api/boards?scope=accessible'))).toEqual([board._id.toString()]);
+    // Leaving twice finds nothing to leave.
+    expect((await as(member._id).del(`/api/boards/${board._id}/membership`)).status).toBe(404);
+  });
+
+  it('refuses the owner, who would orphan the board', async () => {
+    const {owner, board} = await sharedBoard();
+    const res = await as(owner._id).del(`/api/boards/${board._id}/membership`);
+    expect(res.status).toBe(400);
+    expect(res.body.code).toBe('CANNOT_MODIFY_OWNER');
   });
 });

@@ -318,6 +318,15 @@ router.patch(
   boardCollaboratorController.setRole
 );
 
+// The caller leaves a board they were invited to.
+router.delete(
+  '/:boardId/membership',
+  authActionLimiter,
+  validateRequest({params: boardIdParamsSchema}),
+  requireBoardAccess('read'),
+  boardCollaboratorController.leave
+);
+
 router.delete(
   '/:boardId/collaborators/:collaboratorId',
   authActionLimiter,
