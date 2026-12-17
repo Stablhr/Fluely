@@ -9,6 +9,7 @@ import {bumpBoardRevision} from './boardRevision';
 import {activityService} from './activity.service';
 import {deleteFromCloudinary} from './cloudinary.service';
 import {env} from '../config/env';
+import {logger} from '../logging/logger';
 import {withProductTransaction} from '../utils/transaction';
 import {ApiError} from '../utils/error';
 import {ErrorCodes} from '../constants/errorCodes';
@@ -39,19 +40,25 @@ export async function cleanupDoneCards(retentionDays?: number): Promise<CleanupR
     const board = await boardRepository.findById(boardId.toString());
     if (!board) continue;
 
-    await withProductTransaction(async session => {
-      // Media: destroy on Cloudinary and drop the rows.
-      const mediaDocs = await mediaRepository.listByCard(card._id);
+    // Files first, outside the transaction: if Cloudinary fails, keep the card
+    // and its rows so the next run retries instead of orphaning the files.
+    // A file that is already gone comes back as "not found", not an error.
+    const mediaDocs = await mediaRepository.listByCard(card._id);
+    try {
       await Promise.all(
-        mediaDocs.map(async doc => {
-          if (doc.publicId) {
-            await deleteFromCloudinary(
-              doc.publicId,
-              (doc.resourceType as 'image' | 'video' | 'raw') ?? 'image'
-            ).catch(() => undefined);
-          }
-        })
+        mediaDocs
+          .filter(doc => doc.publicId)
+          .map(doc =>
+            deleteFromCloudinary(doc.publicId, (doc.resourceType as 'image' | 'video' | 'raw') ?? 'image')
+          )
       );
+    } catch (error) {
+      logger.warn({err: error, cardId: card._id.toString()}, 'Done-card cleanup: file delete failed, retrying next run');
+      // shortcut: a file that always fails keeps its card forever; it is logged, check the logs if cards pile up.
+      continue;
+    }
+
+    await withProductTransaction(async session => {
       await mediaRepository.deleteByCard(card._id);
 
       // Mentions + mention notifications.
@@ -75,5 +82,6 @@ export async function cleanupDoneCards(retentionDays?: number): Promise<CleanupR
     deleted += 1;
   }
 
+  logger.info({deleted, skipped: cards.length - deleted}, 'Done-card cleanup finished');
   return {deleted, boards: Array.from(affectedBoards)};
 }
