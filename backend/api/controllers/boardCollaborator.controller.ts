@@ -119,6 +119,15 @@ export const boardCollaboratorController = {
     }
   },
 
+  async leave(req: Request, res: Response, next: NextFunction) {
+    try {
+      const actor = actorFromRequest(req);
+      res.status(200).json(await boardCollaboratorService.leave(actor, requireBoard(req)));
+    } catch (error) {
+      next(error);
+    }
+  },
+
   /** Not board-scoped: the invitation id is looked up against the caller. */
   async respond(req: Request, res: Response, next: NextFunction) {
     try {

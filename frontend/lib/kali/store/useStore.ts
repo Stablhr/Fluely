@@ -189,6 +189,8 @@ export interface Store {
     boardId: string,
     collaboratorId: string,
   ) => Promise<void>;
+  /** Removes the signed-in user from a board they were invited to. */
+  leaveBoard: (boardId: string) => Promise<boolean>;
 
   pendingInvitations: PendingInvitation[];
   respondToInvitation: (

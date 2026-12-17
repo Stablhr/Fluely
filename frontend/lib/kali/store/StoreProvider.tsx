@@ -46,6 +46,7 @@ import {
   inviteCollaborator as inviteCollaboratorOnServer,
   mergeServerBoard,
   removeCollaboratorOnServer,
+  leaveBoardOnServer,
   respondToInvitation as respondToInvitationOnServer,
   setBoardVisibilityOnServer,
   setCollaboratorRoleOnServer,
@@ -3322,7 +3323,8 @@ export function StoreProvider({ children, currentUser }: StoreProviderProps) {
         ) {
           deleteBoard(boardId);
           forgetBoard(boardId);
-          setError("Your access to this board was removed.");
+          // The person left on their own in another tab: no need to tell them.
+          if (!entry.metadata.left) setError("Your access to this board was removed.");
           return "removed";
         }
       }
@@ -3519,6 +3521,22 @@ export function StoreProvider({ children, currentUser }: StoreProviderProps) {
         };
       });
       setError(getFriendlyErrorMessage(err, "Could not remove that person."));
+    } finally {
+      setPendingBoardId(null);
+    }
+  };
+
+  /** Resolves true once the caller is off the board and it is gone locally. */
+  const leaveBoard = async (boardId: string): Promise<boolean> => {
+    setPendingBoardId(boardId);
+    try {
+      await leaveBoardOnServer(boardId);
+      removeBoardLocally(boardId);
+      forgetBoard(boardId);
+      return true;
+    } catch (err) {
+      setError(getFriendlyErrorMessage(err, "Could not leave that board."));
+      return false;
     } finally {
       setPendingBoardId(null);
     }
@@ -3790,6 +3808,7 @@ export function StoreProvider({ children, currentUser }: StoreProviderProps) {
     inviteCollaborator,
     setCollaboratorRole,
     removeCollaborator,
+    leaveBoard,
     pendingInvitations,
     respondToInvitation,
     notifications,

@@ -91,6 +91,7 @@ function activityPhrase(entry: BoardActivityDto, lists: Record<string, List>): s
         metaText(meta, 'to') ?? 'editor'
       }`
     case 'collaborator.removed':
+      if (meta.left) return `${who} left the board`
       return `${who} removed ${metaText(meta, 'email') ?? 'a member'} from the board`
     case 'collaborator.accepted':
       return `${who} joined as ${metaText(meta, 'role') ?? 'a member'}`

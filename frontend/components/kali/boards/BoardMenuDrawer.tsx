@@ -16,6 +16,7 @@ import {
   Activity,
   Archive,
   Trash2,
+  LogOut,
 } from "lucide-react";
 import type { Board } from "@/lib/kali/store/schema";
 import { useStore } from "@/lib/kali/store/useStore";
@@ -56,6 +57,9 @@ export default function BoardMenuDrawer({
     makeTemplate,
     canWrite,
     canManage,
+    currentUserId,
+    leaveBoard,
+    pendingBoardId,
   } = useStore();
   const router = useRouter();
   const [modal, setModal] = useState<DrawerModal>(null);
@@ -111,6 +115,23 @@ export default function BoardMenuDrawer({
       deleteBoard(board.id);
       router.push("/boards");
     }
+  };
+
+  // Only an invited member can leave; workspace or public access isn't a membership.
+  const isMember =
+    !mayManage &&
+    board.collaborators.some(
+      (c) => c.userId === currentUserId && c.status === "accepted",
+    );
+
+  const handleLeaveBoard = async () => {
+    if (
+      !window.confirm(
+        `Leave "${board.name}"? You'll lose access until the owner invites you again.`,
+      )
+    )
+      return;
+    if (await leaveBoard(board.id)) router.push("/boards");
   };
 
   const handleReset = () => {
@@ -376,6 +397,18 @@ export default function BoardMenuDrawer({
             >
               <Trash2 size={15} />
               Delete board
+            </button>
+            )}
+
+            {isMember && (
+            <button
+              type="button"
+              onClick={handleLeaveBoard}
+              disabled={pendingBoardId === board.id}
+              className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left text-sm font-medium text-danger-text transition-colors duration-150 hover:bg-danger-subtle disabled:opacity-60"
+            >
+              <LogOut size={15} />
+              Leave board
             </button>
             )}
 

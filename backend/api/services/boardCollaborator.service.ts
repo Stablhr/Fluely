@@ -76,6 +76,46 @@ async function findRowOrThrow(
   return row;
 }
 
+/**
+ * Deletes a membership and logs it as `collaborator.removed`, which also tells
+ * the person's other open tabs to drop the board. `left` marks a self-removal.
+ */
+async function deleteRow(
+  actor: Actor,
+  board: BoardDocument,
+  row: {_id: Types.ObjectId; userId: Types.ObjectId; role: string},
+  session: ProductSession,
+  left = false
+) {
+  if (row.userId.equals(board.ownerId)) {
+    throw new ApiError(
+      400,
+      ErrorCodes.CANNOT_MODIFY_OWNER,
+      'The owner cannot be removed from their own board'
+    );
+  }
+
+  await boardCollaboratorRepository.delete(row._id.toString(), session);
+
+  const person = await userRepository.findById(row.userId.toString());
+  await activityService.log(session, {
+    boardId: board._id,
+    actor,
+    actionType: 'collaborator.removed',
+    targetType: 'collaborator',
+    targetId: row._id.toString(),
+    metadata: {
+      userId: row.userId.toString(),
+      email: person?.email ?? '',
+      role: row.role,
+      ...(left ? {left: true} : {})
+    },
+    revision: board.revision
+  });
+  // withProductTransaction needs a value back.
+  return row;
+}
+
 export const boardCollaboratorService = {
   /**
    * Anyone who can read the board. Only the owner sees invitations and email
@@ -240,38 +280,33 @@ export const boardCollaboratorService = {
 
   /** Owner-only. */
   async remove(actor: Actor, board: BoardDocument, collaboratorId: string) {
-    const result = await withProductTransaction(async session => {
+    await withProductTransaction(async session => {
       const row = await findRowOrThrow(board, collaboratorId, session);
+      return deleteRow(actor, board, row, session);
+    });
+    return {message: 'Collaborator removed'};
+  },
 
-      if (row.userId.equals(board.ownerId)) {
+  /**
+   * The caller removes themselves. Access through a shared workspace or a
+   * public board is not a membership, so there is nothing to leave.
+   */
+  async leave(actor: Actor, board: BoardDocument) {
+    await withProductTransaction(async session => {
+      if (board.ownerId.equals(actor.actorId)) {
         throw new ApiError(
           400,
           ErrorCodes.CANNOT_MODIFY_OWNER,
-          'The owner cannot be removed from their own board'
+          'The owner cannot leave their own board'
         );
       }
-
-      await boardCollaboratorRepository.delete(row._id.toString(), session);
-
-      const person = await userRepository.findById(row.userId.toString());
-      const activity = await activityService.log(session, {
-        boardId: board._id,
-        actor,
-        actionType: 'collaborator.removed',
-        targetType: 'collaborator',
-        targetId: row._id.toString(),
-        metadata: {
-          userId: row.userId.toString(),
-          email: person?.email ?? '',
-          role: row.role
-        },
-        revision: board.revision
-      });
-
-      return {row, activity};
+      const row = await boardCollaboratorRepository.find(board._id, actor.actorId, session);
+      if (!row || row.status !== 'accepted') {
+        throw new ApiError(404, ErrorCodes.COLLABORATOR_NOT_FOUND, 'You are not a member of this board');
+      }
+      return deleteRow(actor, board, row, session, true);
     });
-
-    return {message: 'Collaborator removed'};
+    return {message: 'You left the board'};
   },
 
   /**

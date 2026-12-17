@@ -353,6 +353,11 @@ export async function removeCollaboratorOnServer(
   await httpClient.delete(`/boards/${boardId}/collaborators/${collaboratorId}`);
 }
 
+/** The caller leaves a board they were invited to. */
+export async function leaveBoardOnServer(boardId: string): Promise<void> {
+  await httpClient.delete(`/boards/${boardId}/membership`);
+}
+
 export async function fetchPendingInvitations(): Promise<
   PendingInvitationDto[]
 > {
