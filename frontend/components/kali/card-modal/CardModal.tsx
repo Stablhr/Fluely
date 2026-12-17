@@ -279,6 +279,13 @@ const { data, updateCard, addActivity, deleteCard, archiveCard, toggleDone, canW
                   in list{' '}
                   <span className="font-medium text-primary-hover">{list.name}</span>
                 </p>
+                {card.done && (
+                  // shortcut: mirrors the backend's DONE_CARD_RETENTION_DAYS default (2); read it from the API if that is ever changed.
+                  <p className="mt-1 px-2 text-xs text-warning-text">
+                    Done cards are deleted 2 days after they&apos;re marked done, with their photos and videos.
+                    Reopen it to keep it.
+                  </p>
+                )}
               </div>
 
               {mayWrite && (
