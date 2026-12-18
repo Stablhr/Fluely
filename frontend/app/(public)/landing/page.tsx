@@ -1,5 +1,8 @@
 import Link from 'next/link';
 import {BRAND} from '@/lib/brand';
+import Reveal from '@/components/landing/Reveal';
+import ProductTour from '@/components/landing/ProductTour';
+import FeatureExplorer from '@/components/landing/FeatureExplorer';
 import {
   ArrowRight,
   Bell,
@@ -7,6 +10,7 @@ import {
   CalendarRange,
   Columns3,
   Images,
+  PlayCircle,
   Send,
   Users
 } from 'lucide-react';
@@ -161,6 +165,13 @@ export default function HomePage() {
             >
               Sign in
             </Link>
+            <a
+              href="#tour"
+              className="inline-flex items-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium text-primary-text transition-colors hover:text-foreground"
+            >
+              <PlayCircle size={16} aria-hidden />
+              Watch the tour
+            </a>
           </div>
         </div>
         <div className="animate-rise relative" style={{animationDelay: '320ms'}}>
@@ -168,9 +179,36 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* Tour: a recording of the real app */}
+      <section id="tour" className="scroll-mt-16 border-t border-border px-6 py-24">
+        <Reveal className="mx-auto max-w-6xl">
+          <div className="mx-auto max-w-2xl text-center">
+            <p className="text-sm font-medium text-primary-text">See it in action</p>
+            <h2 className="mt-2 text-3xl font-semibold tracking-tight">A minute in {BRAND.name}</h2>
+            <p className="mt-3 text-muted-foreground">
+              From the morning dashboard to a post scheduled for Facebook and LinkedIn, without leaving one app.
+            </p>
+          </div>
+          <div className="mt-12">
+            <ProductTour />
+          </div>
+        </Reveal>
+      </section>
+
+      {/* Explore: one screen at a time */}
+      <section className="border-t border-border px-6 py-24">
+        <Reveal className="mx-auto max-w-6xl">
+          <div className="mx-auto mb-10 max-w-2xl text-center">
+            <h2 className="text-3xl font-semibold tracking-tight">Explore the screens</h2>
+            <p className="mt-3 text-muted-foreground">Pick a part of {BRAND.name} to see how it works.</p>
+          </div>
+          <FeatureExplorer />
+        </Reveal>
+      </section>
+
       {/* Features */}
       <section className="border-t border-border bg-card px-6 py-24">
-        <div className="mx-auto max-w-6xl">
+        <Reveal className="mx-auto max-w-6xl">
           <div className="max-w-2xl">
             <h2 className="text-3xl font-semibold tracking-tight">Everything your team plans, in one place</h2>
             <p className="mt-3 text-muted-foreground">
@@ -188,12 +226,12 @@ export default function HomePage() {
               </div>
             ))}
           </div>
-        </div>
+        </Reveal>
       </section>
 
       {/* Plans */}
-      <section id="plans" className="border-t border-border px-6 py-24">
-        <div className="mx-auto max-w-4xl">
+      <section id="plans" className="scroll-mt-16 border-t border-border px-6 py-24">
+        <Reveal className="mx-auto max-w-4xl">
           <div className="text-center">
             <h2 className="text-3xl font-semibold tracking-tight">Choose how you&apos;ll use {BRAND.name}</h2>
             <p className="mt-4 text-muted-foreground">Both are free. You can switch any time in Settings.</p>
@@ -224,7 +262,7 @@ export default function HomePage() {
               </div>
             ))}
           </div>
-        </div>
+        </Reveal>
       </section>
 
       {/* Footer */}

@@ -360,6 +360,15 @@ body.kali-dragging .kali-app * {
   animation: rise var(--dur-slow) var(--ease-out) backwards;
 }
 
+/* Landing sections fade up as they scroll into view (components/landing/Reveal.tsx). */
+.reveal {
+  transition: opacity 700ms var(--ease-out), transform 700ms var(--ease-out);
+}
+.reveal[data-reveal="hidden"] {
+  opacity: 0;
+  transform: translateY(24px);
+}
+
 /* Children enter one after another, 45ms apart (first 12; the rest together). */
 @utility stagger {
   & > * {
