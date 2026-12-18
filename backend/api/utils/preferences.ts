@@ -1,4 +1,4 @@
-import {BoardVisibilities, BoardVisibility} from '../constants/product';
+import {AccountPlan, AccountPlans, BoardVisibilities, BoardVisibility} from '../constants/product';
 import type {NotificationChannelPreferences, UserPreferences} from '../models/User.model';
 import type {AccountPreferencesPatchInput} from '../dtos/product.dto';
 
@@ -7,7 +7,8 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
     inApp: {mentions: true, invitationResponses: true},
     email: {mentions: true, invitationResponses: true}
   },
-  defaultBoardVisibility: 'private'
+  defaultBoardVisibility: 'private',
+  plan: 'workspace'
 };
 
 function asRecord(value: unknown): Record<string, unknown> {
@@ -43,7 +44,8 @@ export function resolvePreferences(stored: unknown): UserPreferences {
     },
     defaultBoardVisibility: BoardVisibilities.includes(visibility as BoardVisibility)
       ? (visibility as BoardVisibility)
-      : DEFAULT_PREFERENCES.defaultBoardVisibility
+      : DEFAULT_PREFERENCES.defaultBoardVisibility,
+    plan: AccountPlans.includes(record.plan as AccountPlan) ? (record.plan as AccountPlan) : DEFAULT_PREFERENCES.plan
   };
 }
 
@@ -53,8 +55,8 @@ export function resolvePreferences(stored: unknown): UserPreferences {
  */
 export function preferencePatchToSetFields(
   patch: AccountPreferencesPatchInput
-): Record<string, boolean | BoardVisibility> {
-  const fields: Record<string, boolean | BoardVisibility> = {};
+): Record<string, boolean | string> {
+  const fields: Record<string, boolean | string> = {};
   for (const channelName of ['inApp', 'email'] as const) {
     const channelPatch = patch.notifications?.[channelName];
     if (!channelPatch) continue;
@@ -67,6 +69,9 @@ export function preferencePatchToSetFields(
   }
   if (patch.defaultBoardVisibility !== undefined) {
     fields['preferences.defaultBoardVisibility'] = patch.defaultBoardVisibility;
+  }
+  if (patch.plan !== undefined) {
+    fields['preferences.plan'] = patch.plan;
   }
   return fields;
 }

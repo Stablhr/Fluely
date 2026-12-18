@@ -1,3 +1,5 @@
+import {AccountPlan} from '../constants/product';
+import type {UserPreferences} from '../models/User.model';
 import bcrypt from 'bcrypt';
 import {randomInt} from 'crypto';
 import jwt from 'jsonwebtoken';
@@ -170,6 +172,7 @@ export const authService = {
     email: string;
     password: string;
     username: string;
+    plan?: AccountPlan;
   }) {
     const existingEmail = await userRepository.findByEmail(data.email);
     // Nobody proved they own an unverified address, so once its code has expired a new
@@ -196,9 +199,11 @@ export const authService = {
         verificationExpiry,
         isVerified: false
       };
+      const plan = data.plan ?? 'workspace';
       const user = reclaimed
-        ? (await userRepository.replaceUnverified(reclaimed._id, fields)) ?? reclaimed
-        : await userRepository.create(fields);
+        ? (await userRepository.replaceUnverified(reclaimed._id, {...fields, 'preferences.plan': plan})) ??
+          reclaimed
+        : await userRepository.create({...fields, preferences: {plan} as UserPreferences});
 
       const emailTpl = verificationCodeEmailTemplate({
         code: verificationCode,

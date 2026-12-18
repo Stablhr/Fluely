@@ -1,6 +1,6 @@
 import {z} from 'zod';
 import {MAX_PREVIEW_URL_LENGTH} from '../constants/linkPreview';
-import {BoardVisibilities} from '../constants/product';
+import {AccountPlans, BoardVisibilities} from '../constants/product';
 
 const objectId = z.string().regex(/^[a-f\d]{24}$/i, 'Invalid ObjectId');
 const text = (max: number) => z.string().trim().max(max);
@@ -345,7 +345,8 @@ export const accountPreferencesPatchSchema = z
       })
       .strict()
       .optional(),
-    defaultBoardVisibility: z.enum(BoardVisibilities).optional()
+    defaultBoardVisibility: z.enum(BoardVisibilities).optional(),
+    plan: z.enum(AccountPlans).optional()
   })
   .strict();
 

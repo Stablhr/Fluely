@@ -18,6 +18,7 @@ import { boardThumbStyle } from "@/lib/kali/utils/boardBackground";
 import { BRAND } from "@/lib/brand";
 import { useSignOut } from "@/lib/hooks/auth/useSignOut";
 import Avatar from "../shared/Avatar";
+import { useIsPersonal } from "../settings/usePreferences";
 
 interface NavLinkProps {
   to: string;
@@ -133,6 +134,8 @@ export default function Sidebar({
 }: SidebarProps) {
   const { data } = useStore();
   const you = data.members[YOU_ID];
+  const isPersonal = useIsPersonal();
+  const nav = isPersonal ? NAV.filter((item) => item.to !== "/content-planner") : NAV;
 
   /**
    * Boards are grouped by how the signed-in person reaches them, because the
@@ -187,7 +190,7 @@ export default function Sidebar({
         <nav
           className={`mt-1 flex-1 space-y-0.5 ${collapsed ? "px-2" : "px-3"}`}
         >
-          {NAV.map((item) => {
+          {nav.map((item) => {
             const Icon = item.icon;
             return (
               <NavLink
@@ -319,7 +322,7 @@ export default function Sidebar({
         className="fixed bottom-0 left-0 right-0 z-40 flex items-center justify-around border-t px-2 py-1.5 md:hidden border-border bg-sidebar-bg"
         style={sidebarVars}
       >
-        {NAV.map((item) => {
+        {nav.map((item) => {
           const Icon = item.icon;
           return (
             <NavLink

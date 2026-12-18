@@ -114,7 +114,8 @@ describe('account preferences', () => {
         inApp: {mentions: true, invitationResponses: true},
         email: {mentions: true, invitationResponses: true}
       },
-      defaultBoardVisibility: 'private'
+      defaultBoardVisibility: 'private',
+      plan: 'workspace'
     });
   });
 
@@ -144,7 +145,8 @@ describe('account preferences', () => {
         inApp: {mentions: true, invitationResponses: false},
         email: {mentions: false, invitationResponses: true}
       },
-      defaultBoardVisibility: 'workspace'
+      defaultBoardVisibility: 'workspace',
+      plan: 'workspace'
     });
 
     const read = await request(app).get('/api/account/me/profile').set('Cookie', session.cookie);
@@ -152,12 +154,27 @@ describe('account preferences', () => {
     expect(read.body.preferences).toEqual(second.body.preferences);
   });
 
+  it('switches the plan and keeps it', async () => {
+    const user = await createUser();
+    const session = sessionFor(user._id);
+    const res = await request(app)
+      .patch('/api/account/me/profile')
+      .set('Cookie', session.cookie)
+      .set('x-csrf-token', session.csrf)
+      .send({preferences: {plan: 'personal'}});
+    expect(res.status).toBe(200);
+    expect(res.body.preferences.plan).toBe('personal');
+    const read = await request(app).get('/api/account/me/profile').set('Cookie', session.cookie);
+    expect(read.body.preferences.plan).toBe('personal');
+  });
+
   it.each([
     ['an unknown preference key', {preferences: {theme: 'dark'}}],
     ['an unknown channel', {preferences: {notifications: {sms: {mentions: true}}}}],
     ['an unknown event', {preferences: {notifications: {email: {digest: true}}}}],
     ['a non-boolean switch', {preferences: {notifications: {email: {mentions: 'no'}}}}],
-    ['an unknown visibility', {preferences: {defaultBoardVisibility: 'secret'}}]
+    ['an unknown visibility', {preferences: {defaultBoardVisibility: 'secret'}}],
+    ['an unknown plan', {preferences: {plan: 'enterprise'}}]
   ])('rejects %s', async (_label, body) => {
     expect(profilePatchSchema.safeParse(body).success).toBe(false);
 

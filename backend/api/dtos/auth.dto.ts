@@ -1,4 +1,5 @@
 import {z} from 'zod';
+import {AccountPlans} from '../constants/product';
 
 const passwordSchema = z
   .string()
@@ -16,7 +17,9 @@ export const registerDto = z.object({
   lastName: z.string().trim().min(1).max(50),
   email: z.string().email(),
   password: passwordSchema,
-  username: z.string().min(1)
+  username: z.string().min(1),
+  /** Chosen on the landing page; leaving it out means `workspace`. */
+  plan: z.enum(AccountPlans).optional()
 });
 
 export const verifyDto = z.object({

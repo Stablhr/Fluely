@@ -1,6 +1,6 @@
 import mongoose, {Schema} from 'mongoose';
 import {BaseUserDocument, createBaseUserSchema} from './base/BaseUser.schema';
-import {BoardVisibilities, BoardVisibility} from '../constants/product';
+import {AccountPlan, AccountPlans, BoardVisibilities, BoardVisibility} from '../constants/product';
 
 /** Per-channel switches for the notification events a person can silence. */
 export interface NotificationChannelPreferences {
@@ -25,6 +25,8 @@ export interface UserPreferences {
   };
   /** Visibility pre-selected when the person creates a board. */
   defaultBoardVisibility: BoardVisibility;
+  /** What the app shows: `personal` hides Social Posting. Switchable in Settings. */
+  plan: AccountPlan;
 }
 
 export interface UserDocument extends BaseUserDocument {
@@ -50,7 +52,9 @@ const notificationPreferencesSchema = new Schema<UserPreferences['notifications'
 const preferencesSchema = new Schema<UserPreferences>(
   {
     notifications: {type: notificationPreferencesSchema, default: () => ({})},
-    defaultBoardVisibility: {type: String, enum: BoardVisibilities, default: 'private'}
+    defaultBoardVisibility: {type: String, enum: BoardVisibilities, default: 'private'},
+    // Accounts from before plans existed keep every feature.
+    plan: {type: String, enum: AccountPlans, default: 'workspace'}
   },
   {_id: false}
 );

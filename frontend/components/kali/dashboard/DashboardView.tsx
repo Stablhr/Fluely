@@ -13,6 +13,7 @@ import RecentBoardsList from './RecentBoardsList'
 import UpcomingPosts from './UpcomingPosts'
 import WorkloadChart from './WorkloadChart'
 import { useDashboardData } from './useDashboardData'
+import { useIsPersonal } from '../settings/usePreferences'
 
 function greeting(now: Date): string {
   const h = now.getHours()
@@ -27,6 +28,7 @@ export default function DashboardView() {
   const { data, boardsLoaded } = useStore()
   const d = useDashboardData()
   const [creating, setCreating] = useState(false)
+  const isPersonal = useIsPersonal()
 
   if (!boardsLoaded && Object.keys(data.boards).length === 0) return <DashboardSkeleton />
 
@@ -65,7 +67,7 @@ export default function DashboardView() {
         </header>
 
         <h2 className="sr-only">Overview</h2>
-        <div className="stagger mt-4 grid shrink-0 grid-cols-2 gap-3 xl:grid-cols-4">
+        <div className={`stagger mt-4 grid shrink-0 grid-cols-2 gap-3 ${isPersonal ? 'xl:grid-cols-3' : 'xl:grid-cols-4'}`}>
           <KpiCard
             href="/boards"
             icon={ListTodo}
@@ -88,13 +90,15 @@ export default function DashboardView() {
             hint={d.overdueCount ? 'Needs attention' : 'Nothing overdue'}
             attention={d.overdueCount > 0}
           />
-          <KpiCard
-            href="/content-planner"
-            icon={Send}
-            label="Scheduled posts"
-            value={d.postsThisWeekCount}
-            hint="Next 7 days"
-          />
+          {!isPersonal && (
+            <KpiCard
+              href="/content-planner"
+              icon={Send}
+              label="Scheduled posts"
+              value={d.postsThisWeekCount}
+              hint="Next 7 days"
+            />
+          )}
         </div>
 
         <div className="mt-4 grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -103,7 +107,7 @@ export default function DashboardView() {
             <DueSoonList groups={d.dueGroups} boards={d.boards} />
           </div>
           <div className="stagger flex min-h-0 min-w-0 flex-col gap-4">
-            <UpcomingPosts posts={d.upcomingPosts} />
+            {!isPersonal && <UpcomingPosts posts={d.upcomingPosts} />}
             <RecentBoardsList boards={d.recentBoards} />
           </div>
         </div>

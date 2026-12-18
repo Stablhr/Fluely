@@ -15,6 +15,7 @@ import { useToast } from '@/components/kali/shared/useToastState'
 function merge(base: AccountPreferences, patch: AccountPreferencesPatch): AccountPreferences {
   return {
     defaultBoardVisibility: patch.defaultBoardVisibility ?? base.defaultBoardVisibility,
+    plan: patch.plan ?? base.plan,
     notifications: {
       inApp: { ...base.notifications.inApp, ...patch.notifications?.inApp },
       email: { ...base.notifications.email, ...patch.notifications?.email },
@@ -67,4 +68,14 @@ export function usePreferences() {
     isSaving: mutation.isPending,
     update: (patch: AccountPreferencesPatch) => mutation.mutate(patch),
   }
+}
+
+/**
+ * True when the account is on the Personal plan, which hides Social Posting.
+ * Reads the same cached profile as `usePreferences`; until it loads, the
+ * account counts as Workspace (the default for every existing account).
+ */
+export function useIsPersonal(): boolean {
+  const { data: profile } = useQuery({ queryKey: ['myProfile'], queryFn: getMyProfile, staleTime: 30_000 })
+  return profile?.preferences?.plan === 'personal'
 }
