@@ -2,6 +2,8 @@
 
 import {useRef, useState, type KeyboardEvent} from 'react';
 import {Check} from 'lucide-react';
+import MacWindow from './MacWindow';
+import ScrollText from './ScrollText';
 
 const FEATURES = [
   {
@@ -91,7 +93,7 @@ export default function FeatureExplorer() {
       >
         {/* key restarts the entrance animation on every switch */}
         <div key={`text-${feature.id}`} className="stagger">
-          <h3 className="text-2xl font-semibold tracking-tight">{feature.title}</h3>
+          <ScrollText as="h3" text={feature.title} className="text-2xl font-semibold tracking-tight sm:text-3xl" />
           <p className="mt-3 text-muted-foreground">{feature.text}</p>
           <ul className="mt-5 space-y-2 text-sm">
             {feature.points.map(point => (
@@ -102,7 +104,7 @@ export default function FeatureExplorer() {
             ))}
           </ul>
         </div>
-        <div className="overflow-hidden rounded-xl border border-border bg-card shadow-xl shadow-black/5">
+        <MacWindow title={`Fluely — ${feature.tab}`}>
           {/* eslint-disable-next-line @next/next/no-img-element -- small pre-sized WebP stills */}
           <img
             key={feature.id}
@@ -112,7 +114,7 @@ export default function FeatureExplorer() {
             height={700}
             className="animate-rise block h-auto w-full"
           />
-        </div>
+        </MacWindow>
       </div>
       {/* Warm the other screenshots so switching tabs is instant. */}
       <div hidden>
