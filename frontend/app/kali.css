@@ -367,6 +367,16 @@ body.kali-dragging .kali-app * {
   transform: translateY(24px);
 }
 
+/* Landing headings with a top-to-bottom ink-to-cobalt fill, per word so the
+   rise animation keeps working (components/landing/ScrollText.tsx). */
+.text-gradient .word {
+  background-image: linear-gradient(180deg, var(--foreground) 35%, var(--primary) 120%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  padding-bottom: 0.08em;
+}
+
 /* Landing text: words rise in on every scroll pass (components/landing/ScrollText.tsx). */
 .scroll-text .word {
   display: inline-block;
