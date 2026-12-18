@@ -13,17 +13,12 @@ import {
   CalendarClock,
   CalendarRange,
   Check,
-  CheckCircle2,
-  ChevronDown,
   Columns3,
   FileCheck2,
   GripVertical,
   Images,
   LayoutGrid,
-  MessageSquare,
   MonitorSmartphone,
-  Paperclip,
-  Search,
   Send,
   Share2,
   Sparkles,
@@ -69,19 +64,6 @@ const PLANS = [
   }
 ] as const;
 
-const LABEL_STYLES = {
-  Marketing: 'bg-violet-100 text-violet-700 dark:bg-violet-500/15 dark:text-violet-300',
-  Design: 'bg-orange-100 text-orange-700 dark:bg-orange-500/15 dark:text-orange-300',
-  Social: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300',
-  Urgent: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300',
-  Web: 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300'
-} as const;
-
-const PEOPLE = {
-  BS: 'bg-primary text-primary-foreground',
-  MR: 'bg-rose-600 text-white'
-} as const;
-
 /** Section label pill, like "✦ Features". */
 function Eyebrow({icon: Icon, children}: {icon: typeof Sparkles; children: ReactNode}) {
   return (
@@ -92,175 +74,49 @@ function Eyebrow({icon: Icon, children}: {icon: typeof Sparkles; children: React
   );
 }
 
-function Avatars({people}: {people: (keyof typeof PEOPLE)[]}) {
-  return (
-    <span className="flex -space-x-1.5">
-      {people.map(p => (
-        <span key={p} className={`flex h-5 w-5 items-center justify-center rounded-full text-[8px] font-semibold ring-2 ring-card ${PEOPLE[p]}`}>
-          {p}
-        </span>
-      ))}
-    </span>
-  );
-}
-
-/** A board card drawn in HTML for the feature panel. */
-function MockCard({
-  title,
-  text,
-  labels,
-  people,
-  meta,
-  done,
-  image,
-  className = ''
-}: {
-  title: string;
-  text?: string;
-  labels: (keyof typeof LABEL_STYLES)[];
-  people: (keyof typeof PEOPLE)[];
-  meta: {comments?: number; files?: number; due?: string};
-  done?: boolean;
-  image?: string;
-  className?: string;
-}) {
+/** A real board card, captured from the app (public/landing/parts). */
+function CardShot({src, title, className = ''}: {src: string; title: string; className?: string}) {
   return (
     <div
-      className={`rounded-2xl border border-border bg-card p-4 shadow-lg shadow-primary/5 transition-transform duration-300 hover:-translate-y-1 ${className}`}
+      className={`overflow-hidden rounded-xl border border-border bg-card shadow-lg shadow-primary/10 ring-1 ring-black/[0.03] transition-transform duration-300 hover:-translate-y-1 ${className}`}
     >
-      <p className="text-sm font-semibold text-foreground">{title}</p>
-      {text && <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{text}</p>}
-      {image && (
-        // eslint-disable-next-line @next/next/no-img-element -- decorative crop of a pre-sized still
-        <img src={image} alt="" width={1600} height={1000} loading="lazy" className="mt-3 h-24 w-full rounded-lg border border-border object-cover object-left-top" />
-      )}
-      <div className="mt-3 flex items-center justify-between gap-2">
-        <span className="flex flex-wrap gap-1">
-          {labels.map(l => (
-            <span key={l} className={`rounded-md px-1.5 py-0.5 text-[10px] font-semibold ${LABEL_STYLES[l]}`}>
-              {l}
-            </span>
-          ))}
-        </span>
-        <Avatars people={people} />
-      </div>
-      <div className="mt-3 flex items-center gap-3 border-t border-border pt-2.5 text-[11px] text-muted-foreground">
-        {meta.comments !== undefined && (
-          <span className="flex items-center gap-1">
-            <MessageSquare size={12} aria-hidden /> {meta.comments}
-          </span>
-        )}
-        {meta.files !== undefined && (
-          <span className="flex items-center gap-1">
-            <Paperclip size={12} aria-hidden /> {meta.files}
-          </span>
-        )}
-        <span className="ml-auto flex items-center gap-1">
-          {done ? (
-            <span className="flex items-center gap-1 font-medium text-emerald-600 dark:text-emerald-400">
-              <CheckCircle2 size={12} aria-hidden /> Done
-            </span>
-          ) : (
-            <>
-              <CalendarClock size={12} aria-hidden /> {meta.due}
-            </>
-          )}
-        </span>
-      </div>
+      {/* eslint-disable-next-line @next/next/no-img-element -- pre-sized WebP crop */}
+      <img src={src} alt={`Board card: ${title}`} width={508} height={224} loading="lazy" className="block h-auto w-full" />
     </div>
   );
 }
 
+/** Real cards from the Q3 Product Launch board, scattered like they float. */
 function BoardCollage() {
   return (
-    <div aria-hidden className="relative grid grid-cols-2 gap-4 sm:gap-5">
+    <div className="relative grid grid-cols-2 gap-4 sm:gap-5">
       <div className="space-y-4 sm:space-y-5">
-        <MockCard
-          title="Launch post copy"
-          text="Final copy for Facebook and LinkedIn, ready for review."
-          labels={['Marketing', 'Urgent']}
-          people={['MR']}
-          meta={{comments: 6, files: 2, due: 'Dec 19'}}
-        />
-        <MockCard
-          title="Instagram carousel design"
-          labels={['Design', 'Social']}
-          people={['BS', 'MR']}
-          meta={{comments: 3, due: 'Dec 20'}}
-          className="rotate-[-1.5deg]"
-        />
-        <MockCard title="Set up analytics" labels={['Web']} people={['MR']} meta={{comments: 12}} done />
+        <CardShot src="/landing/parts/card-copy.webp" title="Landing page copy" />
+        <CardShot src="/landing/parts/card-carousel.webp" title="Instagram carousel design" className="rotate-[-1.5deg]" />
+        <CardShot src="/landing/parts/card-analytics.webp" title="Set up analytics, done" />
       </div>
-      <div className="space-y-4 pt-10 sm:space-y-5">
-        <MockCard
-          title="Website redesign"
-          labels={['Web', 'Design']}
-          people={['BS', 'MR']}
-          meta={{comments: 5, files: 1, due: 'Dec 22'}}
-          image="/landing/dashboard.webp"
-        />
-        <MockCard
-          title="Teaser video edit"
-          text="Cut a 15 second teaser for launch day."
-          labels={['Social']}
-          people={['BS']}
-          meta={{comments: 10, files: 2, due: 'Dec 22'}}
-          className="rotate-[1.5deg]"
-        />
+      <div className="space-y-4 pt-12 sm:space-y-5">
+        <CardShot src="/landing/parts/card-announce.webp" title="Write launch announcement" className="rotate-[1.5deg]" />
+        <CardShot src="/landing/parts/card-teaser.webp" title="Teaser video edit" />
       </div>
     </div>
   );
 }
 
-const CHANNEL_ROWS = [
-  {platform: 'facebook', name: 'Facebook page', status: 'Scheduled · Fri 10:00', chip: 'bg-blue-600', on: true},
-  {platform: 'linkedin', name: 'LinkedIn page', status: 'Waiting for its time', chip: 'bg-sky-700', on: true},
-  {platform: 'tiktok', name: 'TikTok', status: 'Coming soon', chip: 'bg-neutral-900 dark:bg-neutral-700', on: false},
-  {platform: 'youtube', name: 'YouTube', status: 'Coming soon', chip: 'bg-red-600', on: false}
-] as const;
-
-function PostToMock() {
+/** The real Edit post panel of a scheduled post. */
+function PostPanelShot() {
   return (
-    <div aria-hidden className="relative mx-auto w-full max-w-md space-y-4">
-      <div className="flex items-center gap-3 rounded-2xl border border-border bg-card px-4 py-3.5 shadow-lg shadow-primary/5">
-        <Send size={16} className="text-muted-foreground" />
-        <span className="text-sm font-medium text-foreground">Launch day is here</span>
-        <span className="ml-auto rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary-text">Scheduled</span>
-        <ChevronDown size={16} className="text-muted-foreground" />
-      </div>
-      <div className="rounded-2xl border border-border bg-card p-4 shadow-xl shadow-primary/10">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Post to</p>
-        <div className="mt-3 flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2 text-sm text-muted-foreground">
-          <Search size={14} />
-          Search channels
-          <span className="ml-auto rounded border border-border bg-card px-1.5 text-[10px] font-medium">⌘ K</span>
-        </div>
-        <ul className="mt-2 divide-y divide-border">
-          {CHANNEL_ROWS.map(row => (
-            <li key={row.platform} className={`flex items-center gap-3 py-3 ${row.on ? '' : 'opacity-55'}`}>
-              <span className={`flex h-8 w-8 items-center justify-center rounded-full text-white ${row.chip}`}>
-                <PlatformIcon platform={row.platform} size={15} />
-              </span>
-              <span className="min-w-0">
-                <span className="block text-sm font-medium text-foreground">{row.name}</span>
-                <span className="block text-[11px] text-muted-foreground">{row.status}</span>
-              </span>
-              <span
-                className={`ml-auto flex h-5 w-5 items-center justify-center rounded-md border ${
-                  row.on ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-card'
-                }`}
-              >
-                {row.on && <Check size={13} strokeWidth={3} />}
-              </span>
-            </li>
-          ))}
-        </ul>
-        <div className="mt-2 flex items-center justify-between rounded-xl bg-muted px-3 py-2.5 text-xs">
-          <span className="flex items-center gap-1.5 text-muted-foreground">
-            <CalendarClock size={14} /> Fri, Dec 19 · 10:00 AM
-          </span>
-          <span className="rounded-lg bg-primary px-2.5 py-1 font-medium text-primary-foreground">Update schedule</span>
-        </div>
+    <div className="relative mx-auto w-full max-w-md">
+      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-xl shadow-primary/15 ring-1 ring-black/[0.03]">
+        {/* eslint-disable-next-line @next/next/no-img-element -- pre-sized WebP crop */}
+        <img
+          src="/landing/parts/post-panel.webp"
+          alt="The Edit post panel: a post scheduled for Facebook and LinkedIn, waiting for its time"
+          width={880}
+          height={1120}
+          loading="lazy"
+          className="block h-auto w-full"
+        />
       </div>
     </div>
   );
@@ -428,7 +284,7 @@ export default function HomePage() {
               />
               <PanelCta />
             </div>
-            <PostToMock />
+            <PostPanelShot />
           </div>
         </Reveal>
 
