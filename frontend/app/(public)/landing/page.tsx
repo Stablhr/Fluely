@@ -1,7 +1,6 @@
 import Link from 'next/link';
 import {BRAND} from '@/lib/brand';
 import Reveal from '@/components/landing/Reveal';
-import ProductTour from '@/components/landing/ProductTour';
 import FeatureExplorer from '@/components/landing/FeatureExplorer';
 import ScrollText from '@/components/landing/ScrollText';
 import {
@@ -171,30 +170,6 @@ export default function HomePage() {
         </div>
         <div className="animate-rise relative" style={{animationDelay: '320ms'}}>
           <ProductPreview />
-        </div>
-      </section>
-
-      {/* Tour: a recording of the real app */}
-      <section id="tour" className="scroll-mt-16 border-t border-border px-6 py-24">
-        <div className="mx-auto max-w-6xl">
-          <div className="mx-auto max-w-2xl text-center">
-            <ScrollText as="p" text="See it in action" className="text-sm font-medium text-primary-text" />
-            <ScrollText
-              as="h2"
-              delay={120}
-              text={`A minute in ${BRAND.name}.`}
-              className="mt-2 text-4xl font-semibold tracking-tight sm:text-5xl"
-            />
-            <ScrollText
-              as="p"
-              delay={350}
-              text="From the morning dashboard to a post scheduled for Facebook and LinkedIn, without leaving one app."
-              className="mt-4 text-lg text-muted-foreground"
-            />
-          </div>
-          <div className="mt-12">
-            <ProductTour />
-          </div>
         </div>
       </section>
 

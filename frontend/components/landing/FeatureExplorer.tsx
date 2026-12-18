@@ -110,8 +110,8 @@ export default function FeatureExplorer() {
             key={feature.id}
             src={`/landing/${feature.id}.webp`}
             alt={`Fluely ${feature.tab.toLowerCase()} screen`}
-            width={1120}
-            height={700}
+            width={1600}
+            height={1000}
             className="animate-rise block h-auto w-full"
           />
         </MacWindow>
