@@ -102,6 +102,8 @@ export type InviteEmailParams = {
   role: 'editor' | 'viewer';
   acceptUrl: string;
   expiresAt: Date;
+  /** The address has no account yet: the link creates one first. */
+  newAccount?: boolean;
 };
 
 export function renderInviteEmail(params: InviteEmailParams) {
@@ -121,13 +123,16 @@ export function renderInviteEmail(params: InviteEmailParams) {
       <strong>${escapeHtml(params.boardName)}</strong> as an <strong>${roleLabel}</strong>.
     </p>
     <p style="margin:0 0 10px;color:#6b7280;">${roleExplanation}</p>
+    ${params.newAccount ? `<p style="margin:0 0 10px;">Create your free account with this email address, and you'll go straight to the board.</p>` : ''}
   `;
 
   const bodyText =
     `${safeRecipient ? `Hi ${safeRecipient},\n\n` : ''}` +
     `${params.inviterName} invited you to join "${params.boardName}" as ${params.role}.\n` +
     `${roleExplanation}\n\n` +
-    `Accept the invitation: ${params.acceptUrl}\n`;
+    (params.newAccount
+      ? `Create your free account with this email to join: ${params.acceptUrl}\n`
+      : `Accept the invitation: ${params.acceptUrl}\n`);
 
   const expires = params.expiresAt.toLocaleDateString('en-US', {
     month: 'long',
@@ -140,7 +145,7 @@ export function renderInviteEmail(params: InviteEmailParams) {
     title,
     bodyHtml,
     bodyText,
-    cta: {label: 'Accept invitation', url: params.acceptUrl},
+    cta: {label: params.newAccount ? 'Create account and join' : 'Accept invitation', url: params.acceptUrl},
     expiryNote: `This invitation expires on ${expires}.`,
     footer: "If you weren't expecting this, you can ignore this email."
   });
@@ -155,6 +160,7 @@ export function boardInvitationEmailTemplate(params: {
   role: 'editor' | 'viewer';
   acceptUrl?: string;
   expiresAt?: Date;
+  newAccount?: boolean;
 }) {
   return renderInviteEmail({
     appName: params.appName,
@@ -163,6 +169,7 @@ export function boardInvitationEmailTemplate(params: {
     boardName: params.boardName,
     role: params.role,
     acceptUrl: params.acceptUrl ?? '#',
-    expiresAt: params.expiresAt ?? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+    expiresAt: params.expiresAt ?? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+    newAccount: params.newAccount
   });
 }

@@ -16,6 +16,7 @@ import {verificationCodeEmailTemplate} from '../templates/verificationCodeEmail'
 import {resetPasswordEmailTemplate} from '../templates/resetPasswordEmail';
 import {workspaceService} from './workspace.service';
 import {logger} from '../logging/logger';
+import {boardCollaboratorService} from './boardCollaborator.service';
 
 function generateVerificationCode() {
   return randomInt(100000, 1000000).toString();
@@ -264,8 +265,12 @@ export const authService = {
   },
 
   async verify(email: string, code: string) {
-    await checkCode(email, code, 'verification');
+    const user = await checkCode(email, code, 'verification');
     await userRepository.markVerified(email);
+    // Board invites sent before this address had an account. Verification must not fail over them.
+    await boardCollaboratorService
+      .claimEmailInvites(user)
+      .catch(err => logger.error({err}, 'Could not claim board invitations after verification'));
   },
 
   async resendVerification(email: string) {

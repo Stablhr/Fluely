@@ -16,6 +16,64 @@ import {createSecureToken, hashToken} from '../utils/crypto';
 import {env} from '../config/env';
 import {logger} from '../logging/logger';
 import {boardInvitationEmailTemplate} from '../templates/boardInvitationEmail';
+import {BoardEmailInviteDocument, BoardEmailInviteModel} from '../models/BoardEmailInvite.model';
+
+const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+/** Invites to addresses with no account, per person per day: they email strangers from our sender. */
+export const EMAIL_INVITES_PER_DAY = 20;
+
+/** An email-only invite, shaped like a pending collaborator for the share list. */
+function serializeEmailInvite(row: BoardEmailInviteDocument) {
+  return {
+    id: row._id.toString(),
+    userId: '',
+    role: row.role,
+    status: 'pending',
+    invitedBy: row.invitedBy.toString(),
+    invitedAt: row.invitedAt,
+    respondedAt: null,
+    firstName: '',
+    lastName: '',
+    email: row.email,
+    username: undefined,
+    avatarUrl: null
+  };
+}
+
+/** Owner invites an address with no account: store it by email and send a sign-up link. */
+async function inviteByEmail(actor: Actor, board: BoardDocument, email: string, role: CollaboratorRole) {
+  // shortcut: counts invites still stored, so invite-then-cancel slips past it (the 120/15 min action
+  // limit still applies); keep a separate send log if abuse shows up.
+  const sentToday = await BoardEmailInviteModel.countDocuments({
+    invitedBy: actor.actorId,
+    invitedAt: {$gt: new Date(Date.now() - 24 * 60 * 60 * 1000)}
+  }).exec();
+  if (sentToday >= EMAIL_INVITES_PER_DAY) {
+    throw new ApiError(
+      429,
+      ErrorCodes.RATE_LIMIT_EXCEEDED,
+      'You have invited a lot of new people today. Try again tomorrow, or invite people who already have an account.'
+    );
+  }
+  const token = createSecureToken();
+  const expiresAt = new Date(Date.now() + INVITE_TTL_MS);
+  // A re-invite replaces the old one, so it also works as "resend".
+  const row = await BoardEmailInviteModel.findOneAndUpdate(
+    {boardId: board._id, email: email.toLowerCase()},
+    {$set: {role, invitedBy: actor.actorId, invitedAt: new Date(), inviteTokenHash: hashToken(token), expiresAt}},
+    {upsert: true, new: true}
+  ).exec();
+  logger.info({boardId: board._id.toString(), role}, 'Board invitation sent to an address with no account');
+  await notificationService.notifyEmailInviteSent({
+    email: row.email,
+    inviterId: actor.actorId,
+    boardName: board.name,
+    role,
+    token,
+    expiresAt
+  });
+  return serializeEmailInvite(row);
+}
 
 type Person = {
   firstName: string;
@@ -129,10 +187,13 @@ export const boardCollaboratorService = {
     const people = await Promise.all(
       rows.map(row => userRepository.findById(row.userId.toString()))
     );
-    return rows.map((row, index) => {
+    const collaborators = rows.map((row, index) => {
       const collaborator = serializeCollaborator(row, people[index]);
       return isOwner ? collaborator : {...collaborator, email: ''};
     });
+    if (!isOwner) return collaborators;
+    const emailInvites = await BoardEmailInviteModel.find({boardId: board._id, expiresAt: {$gt: new Date()}}).exec();
+    return [...collaborators, ...emailInvites.map(serializeEmailInvite)];
   },
 
   /**
@@ -146,10 +207,7 @@ export const boardCollaboratorService = {
     role: CollaboratorRole
   ) {
     const invitee = await userRepository.findByEmail(email);
-    if (!invitee) {
-      // Deliberately vague: do not confirm whether an address is registered.
-      throw new ApiError(404, ErrorCodes.USER_NOT_FOUND, 'No account matches that email');
-    }
+    if (!invitee) return inviteByEmail(actor, board, email, role);
 
     if (invitee._id.equals(board.ownerId)) {
       throw new ApiError(400, ErrorCodes.CANNOT_INVITE_SELF, 'You already own this board');
@@ -245,6 +303,10 @@ export const boardCollaboratorService = {
     collaboratorId: string,
     role: CollaboratorRole
   ) {
+    if (Types.ObjectId.isValid(collaboratorId)) {
+      const emailInvite = await BoardEmailInviteModel.updateOne({_id: collaboratorId, boardId: board._id}, {role}).exec();
+      if (emailInvite.matchedCount) return {id: collaboratorId, userId: '', role};
+    }
     const result = await withProductTransaction(async session => {
       const row = await findRowOrThrow(board, collaboratorId, session);
 
@@ -280,6 +342,10 @@ export const boardCollaboratorService = {
 
   /** Owner-only. */
   async remove(actor: Actor, board: BoardDocument, collaboratorId: string) {
+    if (Types.ObjectId.isValid(collaboratorId)) {
+      const emailInvite = await BoardEmailInviteModel.deleteOne({_id: collaboratorId, boardId: board._id}).exec();
+      if (emailInvite.deletedCount) return {message: 'Invitation cancelled'};
+    }
     await withProductTransaction(async session => {
       const row = await findRowOrThrow(board, collaboratorId, session);
       return deleteRow(actor, board, row, session);
@@ -514,6 +580,39 @@ export const boardCollaboratorService = {
         invitedByName: ownerNameByBoardId.get(boardId) ?? ''
       };
     });
+  },
+
+  /**
+   * Turns email-only invites for a newly verified address into normal pending
+   * invitations, keeping their token so the emailed link opens them.
+   */
+  async claimEmailInvites(user: {_id: Types.ObjectId; email: string}) {
+    const invites = await BoardEmailInviteModel.find({email: user.email.toLowerCase(), expiresAt: {$gt: new Date()}})
+      .select('+inviteTokenHash')
+      .exec();
+    for (const invite of invites) {
+      const board = await boardRepository.findById(invite.boardId.toString());
+      const existing = board ? await boardCollaboratorRepository.find(invite.boardId, user._id) : null;
+      if (board && !existing && !board.ownerId.equals(user._id)) {
+        const row = await boardCollaboratorRepository.create({
+          boardId: invite.boardId,
+          userId: user._id,
+          role: invite.role,
+          invitedBy: invite.invitedBy,
+          invitedAt: invite.invitedAt,
+          inviteTokenHash: invite.inviteTokenHash,
+          expiresAt: invite.expiresAt
+        });
+        await notificationRepository.create({
+          userId: user._id,
+          type: 'board_invitation',
+          actorId: invite.invitedBy,
+          boardId: invite.boardId,
+          collaboratorId: row._id
+        });
+      }
+      await invite.deleteOne();
+    }
   },
 
   /** Look up an invitation by its (raw) token. Returns details for the

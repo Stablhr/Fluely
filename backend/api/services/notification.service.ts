@@ -196,6 +196,36 @@ export const notificationService = {
     });
   },
 
+  /** Email-only invite to an address with no account: the link signs them up, then opens the invite. */
+  async notifyEmailInviteSent(params: {
+    email: string;
+    inviterId: Types.ObjectId;
+    boardName: string;
+    role: 'editor' | 'viewer';
+    token: string;
+    expiresAt: Date;
+  }) {
+    const inviter = await userRepository.findById(params.inviterId.toString());
+    const invitePath = `/invite?token=${encodeURIComponent(params.token)}`;
+    const template = boardInvitationEmailTemplate({
+      inviterName: displayName(inviter) || 'Someone',
+      boardName: params.boardName,
+      role: params.role,
+      acceptUrl:
+        `${env.FRONTEND_URL}/sign-up?email=${encodeURIComponent(params.email)}` +
+        `&redirect=${encodeURIComponent(invitePath)}`,
+      expiresAt: params.expiresAt,
+      newAccount: true
+    });
+    await sendBestEffortEmail({
+      to: params.email,
+      subject: template.subject,
+      text: template.text,
+      html: template.html,
+      what: 'board invitation'
+    });
+  },
+
   /** Inviter-side: what happened to the invitation they sent. */
   async notifyInvitationAnswered(params: {
     inviterId: Types.ObjectId;
