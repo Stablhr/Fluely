@@ -11,12 +11,12 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  /* One UI typeface (Geist); the heading/body utilities are kept as aliases. */
-  --font-heading: var(--font-geist-sans);
-  --font-body: var(--font-geist-sans);
+  /* Figtree for text, Bricolage Grotesque for headings. */
+  --font-heading: var(--font-bricolage);
+  --font-body: var(--font-figtree);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-figtree);
   --font-mono: var(--font-geist-mono);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -137,5 +137,9 @@
   }
   html {
     @apply font-sans;
+  }
+  h1, h2, h3, h4 {
+    font-family: var(--font-bricolage), var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: -0.02em;
   }
 }

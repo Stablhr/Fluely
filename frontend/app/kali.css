@@ -208,17 +208,15 @@
     --color-card-border-strong: var(--color-border-strong);
     --color-card-border-faint: color-mix(in srgb, var(--color-text-muted) 35%, transparent);
 
-    font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-    font-feature-settings: "cv11", "ss01";
+    font-family: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
   }
 
-  /* One typeface throughout; headings differ by weight and tracking only. */
+  /* Headings in Bricolage Grotesque; numbers stay in Figtree for tabular figures. */
   .kali-app :is(h1, h2, h3, h4),
   .kali-app .font-heading,
-  .kali-app .text-display,
-  .kali-app .text-stat {
-    font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-    letter-spacing: -0.011em;
+  .kali-app .text-display {
+    font-family: var(--font-bricolage), var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
+    letter-spacing: -0.015em;
   }
 
   .kali-app .text-stat {
@@ -226,7 +224,7 @@
   }
 
   .kali-app .font-body {
-    font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-figtree), ui-sans-serif, system-ui, sans-serif;
   }
 
   button {
