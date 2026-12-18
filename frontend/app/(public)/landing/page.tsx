@@ -3,6 +3,7 @@ import {BRAND} from '@/lib/brand';
 import Reveal from '@/components/landing/Reveal';
 import ProductTour from '@/components/landing/ProductTour';
 import FeatureExplorer from '@/components/landing/FeatureExplorer';
+import ScrollText from '@/components/landing/ScrollText';
 import {
   ArrowRight,
   Bell,
@@ -10,7 +11,6 @@ import {
   CalendarRange,
   Columns3,
   Images,
-  PlayCircle,
   Send,
   Users
 } from 'lucide-react';
@@ -142,15 +142,17 @@ export default function HomePage() {
             <span className="h-1.5 w-1.5 rounded-full bg-primary" />
             Projects and content in one workspace
           </p>
-          <h1 className="mt-4 text-4xl font-semibold tracking-tight sm:text-5xl md:text-6xl">
-            Plan the work.
-            <br />
-            Schedule the content.
-          </h1>
-          <p className="mx-auto mt-6 max-w-xl text-lg text-muted-foreground">
-            {BRAND.name} brings your team&apos;s boards, deadlines, and social calendar together, so
-            nothing ships late and nothing posts by surprise.
-          </p>
+          <ScrollText
+            as="h1"
+            text={'Plan the work.\nSchedule the content.'}
+            className="mt-4 text-4xl font-semibold tracking-tight sm:text-5xl md:text-6xl"
+          />
+          <ScrollText
+            as="p"
+            delay={250}
+            text={`${BRAND.name} brings your team's boards, deadlines, and social calendar together, so nothing ships late and nothing posts by surprise.`}
+            className="mx-auto mt-6 max-w-xl text-lg text-muted-foreground"
+          />
           <div className="mt-10 flex flex-wrap justify-center gap-3">
             <Link
               href="#plans"
@@ -165,13 +167,6 @@ export default function HomePage() {
             >
               Sign in
             </Link>
-            <a
-              href="#tour"
-              className="inline-flex items-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium text-primary-text transition-colors hover:text-foreground"
-            >
-              <PlayCircle size={16} aria-hidden />
-              Watch the tour
-            </a>
           </div>
         </div>
         <div className="animate-rise relative" style={{animationDelay: '320ms'}}>
@@ -181,39 +176,59 @@ export default function HomePage() {
 
       {/* Tour: a recording of the real app */}
       <section id="tour" className="scroll-mt-16 border-t border-border px-6 py-24">
-        <Reveal className="mx-auto max-w-6xl">
+        <div className="mx-auto max-w-6xl">
           <div className="mx-auto max-w-2xl text-center">
-            <p className="text-sm font-medium text-primary-text">See it in action</p>
-            <h2 className="mt-2 text-3xl font-semibold tracking-tight">A minute in {BRAND.name}</h2>
-            <p className="mt-3 text-muted-foreground">
-              From the morning dashboard to a post scheduled for Facebook and LinkedIn, without leaving one app.
-            </p>
+            <ScrollText as="p" text="See it in action" className="text-sm font-medium text-primary-text" />
+            <ScrollText
+              as="h2"
+              delay={120}
+              text={`A minute in ${BRAND.name}.`}
+              className="mt-2 text-4xl font-semibold tracking-tight sm:text-5xl"
+            />
+            <ScrollText
+              as="p"
+              delay={350}
+              text="From the morning dashboard to a post scheduled for Facebook and LinkedIn, without leaving one app."
+              className="mt-4 text-lg text-muted-foreground"
+            />
           </div>
           <div className="mt-12">
             <ProductTour />
           </div>
-        </Reveal>
+        </div>
       </section>
 
       {/* Explore: one screen at a time */}
       <section className="border-t border-border px-6 py-24">
-        <Reveal className="mx-auto max-w-6xl">
+        <div className="mx-auto max-w-6xl">
           <div className="mx-auto mb-10 max-w-2xl text-center">
-            <h2 className="text-3xl font-semibold tracking-tight">Explore the screens</h2>
-            <p className="mt-3 text-muted-foreground">Pick a part of {BRAND.name} to see how it works.</p>
+            <ScrollText as="h2" text="Explore the screens." className="text-4xl font-semibold tracking-tight sm:text-5xl" />
+            <ScrollText
+              as="p"
+              delay={250}
+              text={`Pick a part of ${BRAND.name} to see how it works.`}
+              className="mt-4 text-lg text-muted-foreground"
+            />
           </div>
           <FeatureExplorer />
-        </Reveal>
+        </div>
       </section>
 
       {/* Features */}
       <section className="border-t border-border bg-card px-6 py-24">
         <Reveal className="mx-auto max-w-6xl">
           <div className="max-w-2xl">
-            <h2 className="text-3xl font-semibold tracking-tight">Everything your team plans, in one place</h2>
-            <p className="mt-3 text-muted-foreground">
-              Replace the spreadsheet, the task app, and the content calendar with one tool.
-            </p>
+            <ScrollText
+              as="h2"
+              text="Everything your team plans, in one place"
+              className="text-3xl font-semibold tracking-tight"
+            />
+            <ScrollText
+              as="p"
+              delay={300}
+              text="Replace the spreadsheet, the task app, and the content calendar with one tool."
+              className="mt-3 text-muted-foreground"
+            />
           </div>
           <div className="stagger mt-14 grid gap-x-10 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map(({icon: Icon, title, description}) => (
@@ -233,8 +248,17 @@ export default function HomePage() {
       <section id="plans" className="scroll-mt-16 border-t border-border px-6 py-24">
         <Reveal className="mx-auto max-w-4xl">
           <div className="text-center">
-            <h2 className="text-3xl font-semibold tracking-tight">Choose how you&apos;ll use {BRAND.name}</h2>
-            <p className="mt-4 text-muted-foreground">Both are free. You can switch any time in Settings.</p>
+            <ScrollText
+              as="h2"
+              text={`Choose how you'll use ${BRAND.name}`}
+              className="text-3xl font-semibold tracking-tight"
+            />
+            <ScrollText
+              as="p"
+              delay={300}
+              text="Both are free. You can switch any time in Settings."
+              className="mt-4 text-muted-foreground"
+            />
           </div>
           <div className="stagger mt-12 grid gap-4 sm:grid-cols-2">
             {PLANS.map(plan => (

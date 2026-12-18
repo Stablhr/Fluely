@@ -369,6 +369,18 @@ body.kali-dragging .kali-app * {
   transform: translateY(24px);
 }
 
+/* Landing text: words rise in on every scroll pass (components/landing/ScrollText.tsx). */
+.scroll-text .word {
+  display: inline-block;
+  transition: opacity 600ms var(--ease-out), transform 600ms var(--ease-out), filter 600ms var(--ease-out);
+}
+.scroll-text[data-ready]:not([data-in]) .word {
+  opacity: 0;
+  transform: translateY(0.45em);
+  filter: blur(6px);
+  transition-delay: 0ms !important;
+}
+
 /* Children enter one after another, 45ms apart (first 12; the rest together). */
 @utility stagger {
   & > * {
