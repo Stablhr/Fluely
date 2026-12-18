@@ -95,19 +95,36 @@ function toWire<T extends Partial<SocialPost>>(post: T): T {
   } as T
 }
 
+/**
+ * The server never stores `dataUrl` (see `toWire`), so posts it returns only
+ * carry `storageUrl`. Every renderer reads `dataUrl`, so fill it back in.
+ */
+function fromWire(post: SocialPost): SocialPost {
+  if (!post.media?.length) return post
+  return {
+    ...post,
+    media: post.media.map((item) => (item.dataUrl ? item : { ...item, dataUrl: item.storageUrl ?? '' })),
+  }
+}
+
+/** For endpoints that answer `{ post, ... }`. */
+function withPost<T extends { post: SocialPost }>(data: T): T {
+  return { ...data, post: fromWire(data.post) }
+}
+
 export const socialPostsApi = {
   list: async (params?: { status?: string; platform?: string; date?: string }) => {
     const { data } = await httpClient.get<{ posts: SocialPost[] }>('/social-posts', { params })
-    return data.posts
+    return data.posts.map(fromWire)
   },
   get: async (id: string) => {
     const { data } = await httpClient.get<{ post: SocialPost }>(`/social-posts/${encodeURIComponent(id)}`)
-    return data.post
+    return fromWire(data.post)
   },
   create: (post: Omit<SocialPost, 'createdAt' | 'updatedAt'>) =>
     inOrder(post.id, async () => {
       const { data } = await httpClient.post<{ post: SocialPost }>('/social-posts', toWire(post))
-      return data.post
+      return fromWire(data.post)
     }),
   /** One-time upload of posts that so far lived only in this browser. */
   importLocal: async (posts: SocialPost[]) => {
@@ -124,7 +141,7 @@ export const socialPostsApi = {
         `/social-posts/${encodeURIComponent(id)}`,
         toWire(patch),
       )
-      return data.post
+      return fromWire(data.post)
     }),
   delete: (id: string) =>
     inOrder(id, async () => {
@@ -136,23 +153,23 @@ export const socialPostsApi = {
   ) =>
     inOrder(id, async () => {
       const { data } = await httpClient.post<ScheduleResult>(`/social-posts/${encodeURIComponent(id)}/schedule`, input)
-      return data
+      return withPost(data)
     }),
   cancel: (id: string, input?: { platform?: Platform }) =>
     inOrder(id, async () => {
       const { data } = await httpClient.post<CancelResult>(`/social-posts/${encodeURIComponent(id)}/cancel`, input ?? {})
-      return data
+      return withPost(data)
     }),
   /** Records that you posted a reminder target yourself, with an optional link to it. */
   markPosted: (id: string, input: { platform: Platform; url?: string }) =>
     inOrder(id, async () => {
       const { data } = await httpClient.post<{ post: SocialPost }>(`/social-posts/${encodeURIComponent(id)}/mark-posted`, input)
-      return data.post
+      return fromWire(data.post)
     }),
   retry: (id: string, input?: { platform?: Platform }) =>
     inOrder(id, async () => {
       const { data } = await httpClient.post<RetryResult>(`/social-posts/${encodeURIComponent(id)}/retry`, input ?? {})
-      return data
+      return withPost(data)
     }),
 }
 
