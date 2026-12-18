@@ -137,7 +137,7 @@ export const userRepository = {
    */
   setPreferenceFields: (
     userId: string,
-    fields: Record<string, UserPreferences['defaultBoardVisibility'] | boolean>
+    fields: Record<string, boolean | string>
   ) => UserModel.updateOne({_id: userId}, {$set: fields}).exec(),
 
   deleteById: (userId: Types.ObjectId, session?: ProductSession) =>

@@ -6,6 +6,7 @@ type RegisterRequest = {
   username: string;
   email: string;
   password: string;
+  plan?: "personal" | "workspace";
 };
 
 type RegisterResponse = {

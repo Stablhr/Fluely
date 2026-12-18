@@ -21,6 +21,7 @@ import CoverPanel from './CoverPanel'
 
 import MoveCardDialog from './MoveCardDialog'
 import CardSocialPosts from '../social/CardSocialPosts'
+import { useIsPersonal } from '../settings/usePreferences'
 
 interface CardModalProps {
   cardId: string
@@ -36,6 +37,7 @@ const { data, updateCard, addActivity, deleteCard, archiveCard, toggleDone, canW
   const [overflowOpen, setOverflowOpen] = useState(false)
   const [moveDialogOpen, setMoveDialogOpen] = useState(false)
   const [coverOpen, setCoverOpen] = useState(false)
+  const isPersonal = useIsPersonal()
   const [viewerOpen, setViewerOpen] = useState(false)
   const [viewerStart, setViewerStart] = useState(0)
   const [viewerTrigger, setViewerTrigger] = useState<HTMLElement | null>(null)
@@ -384,7 +386,7 @@ const { data, updateCard, addActivity, deleteCard, archiveCard, toggleDone, canW
                   readOnly={!mayWrite}
                   onOpenPanel={() => setCoverOpen(true)}
                 />
-                <CardSocialPosts cardId={card.id} />
+                {!isPersonal && <CardSocialPosts cardId={card.id} />}
               </aside>
             </div>
 

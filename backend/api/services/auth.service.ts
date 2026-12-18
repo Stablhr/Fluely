@@ -1,3 +1,5 @@
+import {AccountPlan} from '../constants/product';
+import type {UserPreferences} from '../models/User.model';
 import bcrypt from 'bcrypt';
 import {randomInt} from 'crypto';
 import jwt from 'jsonwebtoken';
@@ -14,6 +16,7 @@ import {verificationCodeEmailTemplate} from '../templates/verificationCodeEmail'
 import {resetPasswordEmailTemplate} from '../templates/resetPasswordEmail';
 import {workspaceService} from './workspace.service';
 import {logger} from '../logging/logger';
+import {boardCollaboratorService} from './boardCollaborator.service';
 
 function generateVerificationCode() {
   return randomInt(100000, 1000000).toString();
@@ -170,6 +173,7 @@ export const authService = {
     email: string;
     password: string;
     username: string;
+    plan?: AccountPlan;
   }) {
     const existingEmail = await userRepository.findByEmail(data.email);
     // Nobody proved they own an unverified address, so once its code has expired a new
@@ -196,9 +200,11 @@ export const authService = {
         verificationExpiry,
         isVerified: false
       };
+      const plan = data.plan ?? 'workspace';
       const user = reclaimed
-        ? (await userRepository.replaceUnverified(reclaimed._id, fields)) ?? reclaimed
-        : await userRepository.create(fields);
+        ? (await userRepository.replaceUnverified(reclaimed._id, {...fields, 'preferences.plan': plan})) ??
+          reclaimed
+        : await userRepository.create({...fields, preferences: {plan} as UserPreferences});
 
       const emailTpl = verificationCodeEmailTemplate({
         code: verificationCode,
@@ -259,8 +265,12 @@ export const authService = {
   },
 
   async verify(email: string, code: string) {
-    await checkCode(email, code, 'verification');
+    const user = await checkCode(email, code, 'verification');
     await userRepository.markVerified(email);
+    // Board invites sent before this address had an account. Verification must not fail over them.
+    await boardCollaboratorService
+      .claimEmailInvites(user)
+      .catch(err => logger.error({err}, 'Could not claim board invitations after verification'));
   },
 
   async resendVerification(email: string) {

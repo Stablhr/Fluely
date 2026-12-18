@@ -3,6 +3,7 @@ import {BRAND} from '@/lib/brand';
 import {
   ArrowRight,
   Bell,
+  Check,
   CalendarRange,
   Columns3,
   Images,
@@ -42,6 +43,21 @@ const FEATURES = [
     description: 'Keep images and video with the cards and posts they belong to.'
   }
 ];
+
+const PLANS = [
+  {
+    value: 'personal',
+    name: 'Personal',
+    description: 'For planning your own projects.',
+    features: ['Boards, lists and cards', 'Weekly schedule of due dates', 'Share boards by invite']
+  },
+  {
+    value: 'workspace',
+    name: 'Workspace',
+    description: 'For teams that also run social media.',
+    features: ['Everything in Personal', 'Schedule posts to Facebook, LinkedIn and more', 'Connected social accounts']
+  }
+] as const;
 
 const PREVIEW_LISTS = [
   {name: 'To do', cards: [{t: 'Q3 campaign brief', l: 'bg-violet-600'}, {t: 'Product photos', l: 'bg-orange-700'}]},
@@ -133,7 +149,7 @@ export default function HomePage() {
           </p>
           <div className="mt-10 flex flex-wrap justify-center gap-3">
             <Link
-              href="/sign-up"
+              href="#plans"
               className="btn-sheen inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
             >
               Create free account
@@ -175,20 +191,38 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* CTA */}
-      <section className="border-t border-border px-6 py-24">
-        <div className="mx-auto max-w-2xl text-center">
-          <h2 className="text-3xl font-semibold tracking-tight">Get your team on one plan</h2>
-          <p className="mt-4 text-muted-foreground">
-            Create a workspace in a minute and invite your teammates when you&apos;re ready.
-          </p>
-          <div className="mt-8 flex justify-center gap-3">
-            <Link
-              href="/sign-up"
-              className="btn-sheen rounded-md bg-primary px-5 py-2.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary-hover"
-            >
-              Create free account
-            </Link>
+      {/* Plans */}
+      <section id="plans" className="border-t border-border px-6 py-24">
+        <div className="mx-auto max-w-4xl">
+          <div className="text-center">
+            <h2 className="text-3xl font-semibold tracking-tight">Choose how you&apos;ll use {BRAND.name}</h2>
+            <p className="mt-4 text-muted-foreground">Both are free. You can switch any time in Settings.</p>
+          </div>
+          <div className="stagger mt-12 grid gap-4 sm:grid-cols-2">
+            {PLANS.map(plan => (
+              <div key={plan.value} className="flex flex-col rounded-xl border border-border bg-card p-6">
+                <h3 className="text-lg font-semibold">{plan.name}</h3>
+                <p className="mt-1 text-sm text-muted-foreground">{plan.description}</p>
+                <ul className="mt-5 flex-1 space-y-2 text-sm">
+                  {plan.features.map(feature => (
+                    <li key={feature} className="flex items-start gap-2">
+                      <Check size={16} className="mt-0.5 shrink-0 text-primary-text" aria-hidden />
+                      {feature}
+                    </li>
+                  ))}
+                </ul>
+                <Link
+                  href={`/sign-up?plan=${plan.value}`}
+                  className={`mt-6 rounded-md px-5 py-2.5 text-center text-sm font-medium transition-colors ${
+                    plan.value === 'workspace'
+                      ? 'btn-sheen bg-primary text-primary-foreground hover:bg-primary-hover'
+                      : 'border border-border bg-background text-foreground hover:bg-muted'
+                  }`}
+                >
+                  Start with {plan.name}
+                </Link>
+              </div>
+            ))}
           </div>
         </div>
       </section>

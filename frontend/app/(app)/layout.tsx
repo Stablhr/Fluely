@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { AlertTriangle, X } from "lucide-react";
 import { useMeQuery } from "@/lib/hooks/auth/useMeQuery";
 import { getDisplayName, type AuthUser } from "@/lib/api/authApi";
@@ -49,13 +49,15 @@ function AuthGate({
   children: (user: AuthUser) => React.ReactNode;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
   const { data, isLoading, isError, isSuccess } = useMeQuery();
 
   const isRedirecting = isError || (isSuccess && data.user.type !== "user");
 
   useEffect(() => {
     if (isError) {
-      router.replace("/sign-in");
+      // Signed-out visitors to the home page see the landing page first.
+      router.replace(pathname === "/" ? "/landing" : "/sign-in");
       return;
     }
 
@@ -64,7 +66,7 @@ function AuthGate({
     if (data.user.type !== "user") {
       router.replace(getDashboardPath(data.user.type));
     }
-  }, [data, isError, isSuccess, router]);
+  }, [data, isError, isSuccess, pathname, router]);
 
   if (isLoading || isRedirecting || !data) return <Loading />;
 

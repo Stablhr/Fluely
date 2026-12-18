@@ -1,12 +1,12 @@
 'use client';
 
-import {useState} from 'react';
+import {Suspense, useState} from 'react';
 import Link from 'next/link';
 import {Eye, EyeOff, UserPlus} from 'lucide-react';
 import {Button} from '@/components/ui/button';
 import {Input} from '@/components/ui/input';
 import {Label} from '@/components/ui/label';
-import {useRouter} from 'next/navigation';
+import {useRouter, useSearchParams} from 'next/navigation';
 import {registerCustomer} from '@/lib/api/authApi';
 import {getFriendlyErrorMessage} from '@/lib/api/getFriendlyErrorMessage';
 import {withRedirect} from '@/lib/auth/redirects';
@@ -22,12 +22,31 @@ import {
   authTitleClass,
 } from '@/lib/auth/authStyles';
 
+const PLANS = [
+  {value: 'personal', label: 'Personal', hint: 'Boards and your schedule'},
+  {value: 'workspace', label: 'Workspace', hint: 'Plus social media posting'}
+] as const;
+
+type Plan = (typeof PLANS)[number]['value'];
+
 export default function SignUpPage() {
+  // useSearchParams needs a Suspense boundary on a statically rendered page.
+  return (
+    <Suspense>
+      <SignUpForm />
+    </Suspense>
+  );
+}
+
+function SignUpForm() {
+  const searchParams = useSearchParams();
+  // An emailed board invite pre-fills the invited address; the landing page passes the plan.
+  const [plan, setPlan] = useState<Plan>(searchParams.get('plan') === 'personal' ? 'personal' : 'workspace');
   const [showPassword, setShowPassword] = useState(false);
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [username, setUsername] = useState('');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(searchParams.get('email') ?? '');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -57,6 +76,7 @@ export default function SignUpPage() {
         username,
         email,
         password,
+        plan,
       });
       router.push(withRedirect(`/verify-email?email=${encodeURIComponent(email)}`));
     } catch (error) {
@@ -83,6 +103,32 @@ export default function SignUpPage() {
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4">
+        <fieldset className="space-y-2">
+          <legend className={authLabelClass}>Plan</legend>
+          <div role="radiogroup" aria-label="Plan" className="grid grid-cols-2 gap-2">
+            {PLANS.map(option => {
+              const selected = plan === option.value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={selected}
+                  disabled={isSubmitting}
+                  onClick={() => setPlan(option.value)}
+                  className={`rounded-md border px-3 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary ${
+                    selected ? 'border-primary bg-primary/10 ring-1 ring-primary' : 'border-input bg-card hover:border-foreground/30'
+                  }`}
+                >
+                  <span className="block text-[13px] font-medium text-foreground">{option.label}</span>
+                  <span className="block text-[12px] text-muted-foreground">{option.hint}</span>
+                </button>
+              );
+            })}
+          </div>
+          <p className="text-[12px] text-muted-foreground">You can switch any time in Settings.</p>
+        </fieldset>
+
         <div className="space-y-2">
           <Label className={authLabelClass} htmlFor="firstName">First Name</Label>
           <Input

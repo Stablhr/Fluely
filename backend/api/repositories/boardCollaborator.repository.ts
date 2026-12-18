@@ -1,4 +1,5 @@
 import {Types} from 'mongoose';
+import {BoardEmailInviteModel} from '../models/BoardEmailInvite.model';
 import {
   BoardCollaboratorDocument,
   BoardCollaboratorModel
@@ -103,14 +104,18 @@ export const boardCollaboratorRepository = {
   delete: (id: string, session?: ProductSession) =>
     BoardCollaboratorModel.deleteOne({_id: id}, {session}).exec(),
 
-  deleteForBoard: (boardId: Types.ObjectId, session?: ProductSession) =>
-    BoardCollaboratorModel.deleteMany({boardId}, {session}).exec(),
+  deleteForBoard: async (boardId: Types.ObjectId, session?: ProductSession) => {
+    await BoardEmailInviteModel.deleteMany({boardId}, {session}).exec();
+    return BoardCollaboratorModel.deleteMany({boardId}, {session}).exec();
+  },
 
   deleteForBoardAndUser: (boardId: Types.ObjectId, userId: Types.ObjectId) =>
     BoardCollaboratorModel.deleteOne({boardId, userId}).exec(),
 
-  deleteForBoards: (boardIds: Types.ObjectId[], session?: ProductSession) =>
-    BoardCollaboratorModel.deleteMany({boardId: {$in: boardIds}}, {session}).exec(),
+  deleteForBoards: async (boardIds: Types.ObjectId[], session?: ProductSession) => {
+    await BoardEmailInviteModel.deleteMany({boardId: {$in: boardIds}}, {session}).exec();
+    return BoardCollaboratorModel.deleteMany({boardId: {$in: boardIds}}, {session}).exec();
+  },
 
   /** Every collaborator row (any status) the account holds on any board. */
   deleteForUser: (userId: Types.ObjectId, session?: ProductSession) =>

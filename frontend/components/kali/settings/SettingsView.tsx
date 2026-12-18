@@ -1,7 +1,7 @@
 ﻿'use client'
 
 import { useRef, useState, useEffect, useMemo, useSyncExternalStore } from 'react'
-import { AlertTriangle, Trash2, Upload, User, Lock, Palette, Bell, Shield, Link2 } from 'lucide-react'
+import { AlertTriangle, Trash2, Upload, User, Lock, Palette, Bell, Shield, Link2, Layers } from 'lucide-react'
 import AvatarCropModal from './AvatarCropModal'
 import AccountSection from './AccountSection'
 import AppearanceSection from './AppearanceSection'
@@ -9,6 +9,8 @@ import NotificationsSection from './NotificationsSection'
 import SharingSection from './SharingSection'
 import DangerZoneSection from './DangerZoneSection'
 import ConnectedAccountsSection from './ConnectedAccountsSection'
+import PlanSection from './PlanSection'
+import { useIsPersonal } from './usePreferences'
 import { useQueryClient } from '@tanstack/react-query'
 import { meQueryKey, useMeQuery } from '@/lib/hooks/auth/useMeQuery'
 import { getDisplayName } from '@/lib/api/authApi'
@@ -54,6 +56,7 @@ const SECTIONS = [
   { id: 'appearance', label: 'Appearance', icon: Palette, description: 'Theme, density, and motion.' },
   { id: 'notifications', label: 'Notifications', icon: Bell, description: 'In-app and email alerts.' },
   { id: 'accounts', label: 'Connected accounts', icon: Link2, description: 'Social accounts your workspace posts to.' },
+  { id: 'plan', label: 'Plan', icon: Layers, description: 'Personal or Workspace.' },
   { id: 'sharing', label: 'Sharing & Privacy', icon: Shield, description: 'Default visibility and privacy.' },
   { id: 'danger', label: 'Danger Zone', icon: AlertTriangle, description: 'Destructive actions.' },
 ] as const
@@ -87,8 +90,10 @@ export default function SettingsView() {
     () => null,
   )
   const [pickedTab, setTabState] = useState<TabId | null>(null)
+  const isPersonal = useIsPersonal()
+  const sections = isPersonal ? SECTIONS.filter((s) => s.id !== 'accounts') : SECTIONS
   const tab: TabId =
-    pickedTab ?? (SECTIONS.some((s) => s.id === urlTab) ? (urlTab as TabId) : 'profile')
+    pickedTab ?? (sections.some((s) => s.id === urlTab) ? (urlTab as TabId) : 'profile')
   const setTab = (t: TabId) => {
     setTabState(t)
     if (typeof window !== 'undefined') {
@@ -378,7 +383,7 @@ export default function SettingsView() {
       </header>
 
       <div className="flex shrink-0 gap-1 overflow-x-auto border-b border-border bg-surface px-2 py-2 lg:hidden">
-        {SECTIONS.map((s) => {
+        {sections.map((s) => {
           const Icon = s.icon
           const active = tab === s.id
           return (
@@ -399,7 +404,7 @@ export default function SettingsView() {
 
       <div className="flex min-h-0 flex-1">
         <nav className="hidden w-[240px] shrink-0 overflow-y-auto border-r border-border bg-surface p-3 lg:flex lg:flex-col gap-1">
-          {SECTIONS.map((s) => {
+          {sections.map((s) => {
             const Icon = s.icon
             const active = tab === s.id
             return (
@@ -805,7 +810,9 @@ export default function SettingsView() {
 
             {tab === 'notifications' && <NotificationsSection />}
 
-            {tab === 'accounts' && <ConnectedAccountsSection />}
+            {tab === 'accounts' && !isPersonal && <ConnectedAccountsSection />}
+
+            {tab === 'plan' && <PlanSection />}
 
             {tab === 'sharing' && <SharingSection onOpenProfile={() => setTab('profile')} />}
 

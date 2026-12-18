@@ -7,6 +7,10 @@ export type BoardRole = (typeof BoardRoles)[number];
 export const BoardVisibilities = ['private', 'workspace', 'public'] as const;
 export type BoardVisibility = (typeof BoardVisibilities)[number];
 
+/** `personal` hides Social Posting; `workspace` has every feature. */
+export const AccountPlans = ['personal', 'workspace'] as const;
+export type AccountPlan = (typeof AccountPlans)[number];
+
 /**
  * Collaborator roles. Deliberately narrower than BoardRoles: 'owner' is implied
  * by Board.ownerId and can never be handed to a collaborator record.

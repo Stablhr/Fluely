@@ -4,6 +4,9 @@ export type ProfileVisibility = Record<string, "me" | "boards">;
 
 export type BoardVisibilityPreference = "private" | "workspace" | "public";
 
+/** `personal` hides Social Posting; `workspace` has every feature. */
+export type AccountPlan = "personal" | "workspace";
+
 export type NotificationChannelPreferences = {
   mentions: boolean;
   invitationResponses: boolean;
@@ -15,6 +18,7 @@ export type AccountPreferences = {
     email: NotificationChannelPreferences;
   };
   defaultBoardVisibility: BoardVisibilityPreference;
+  plan: AccountPlan;
 };
 
 /** Any subset of the nested preference keys; the server deep-merges it. */
@@ -24,6 +28,7 @@ export type AccountPreferencesPatch = {
     email?: Partial<NotificationChannelPreferences>;
   };
   defaultBoardVisibility?: BoardVisibilityPreference;
+  plan?: AccountPlan;
 };
 
 export const DEFAULT_PREFERENCES: AccountPreferences = {
@@ -32,6 +37,7 @@ export const DEFAULT_PREFERENCES: AccountPreferences = {
     email: { mentions: true, invitationResponses: true },
   },
   defaultBoardVisibility: "private",
+  plan: "workspace",
 };
 
 export type MyProfile = {

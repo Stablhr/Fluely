@@ -224,6 +224,24 @@ describe('signing up when the email cannot be sent', () => {
   });
 });
 
+describe('choosing a plan at sign-up', () => {
+  const data = {firstName: 'Plan', lastName: 'Picker', username: 'planpicker', email: 'plan@example.test', password: PASSWORD};
+
+  it('stores the chosen plan, and workspace when none is given', async () => {
+    await authService.register({...data, plan: 'personal'});
+    expect((await UserModel.findOne({email: data.email}))!.preferences!.plan).toBe('personal');
+
+    await authService.register({...data, email: 'noplan@example.test', username: 'noplan'});
+    expect((await UserModel.findOne({email: 'noplan@example.test'}))!.preferences!.plan).toBe('workspace');
+  });
+
+  it('keeps the new plan when an expired sign-up is taken over', async () => {
+    await UserModel.create({...data, passwordHash: 'x', isVerified: false, verificationExpiry: new Date(Date.now() - 1000)});
+    await authService.register({...data, plan: 'personal'});
+    expect((await UserModel.findOne({email: data.email}))!.preferences!.plan).toBe('personal');
+  });
+});
+
 describe('an unverified account does not hold its email', () => {
   const data = {firstName: 'Real', lastName: 'Owner', username: 'realowner', email: 'owner@example.test', password: PASSWORD};
 
