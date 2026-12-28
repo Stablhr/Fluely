@@ -73,18 +73,17 @@ export async function getBoardAccessLevel(
   actor: Actor,
   board: AccessTarget
 ): Promise<BoardAccessLevel> {
-  const collaboration = await boardCollaboratorRepository.find(board._id, actor.actorId);
+  // The owner's level needs no lookup, and this runs on every board request.
+  if (board.ownerId.equals(actor.actorId)) return 'owner';
 
-  let sharesWorkspace = false;
-  if (board.workspaceId) {
-    const membership = await workspaceRepository.findMembership(
-      board.workspaceId as Types.ObjectId,
-      actor.actorId
-    );
-    sharesWorkspace = Boolean(membership);
-  }
+  const [collaboration, membership] = await Promise.all([
+    boardCollaboratorRepository.find(board._id, actor.actorId),
+    board.workspaceId
+      ? workspaceRepository.findMembership(board.workspaceId as Types.ObjectId, actor.actorId)
+      : null
+  ]);
 
-  return resolveAccessLevel(actor, board, {collaboration, sharesWorkspace});
+  return resolveAccessLevel(actor, board, {collaboration, sharesWorkspace: Boolean(membership)});
 }
 
 /**
