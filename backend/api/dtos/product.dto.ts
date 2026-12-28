@@ -465,7 +465,8 @@ export const captionSchema = z.object({
 });
 
 export const activityQuerySchema = paginationQuerySchema.extend({
-  type: text(80).optional()
+  type: text(80).optional(),
+  targetId: text(40).optional()
 });
 
 export const pollQuerySchema = z.object({

@@ -421,10 +421,12 @@ export async function fetchBoardActivity(
   boardId: string,
   page = 1,
   limit = 30,
+  /** Only what happened to this card, list or person. */
+  targetId?: string,
 ): Promise<BoardActivityDto[]> {
   const { data } = await httpClient.get<{ activity: BoardActivityDto[] }>(
     `/boards/${boardId}/activity`,
-    { params: { page, limit } },
+    { params: { page, limit, targetId } },
   );
   return data.activity;
 }

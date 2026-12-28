@@ -8,6 +8,7 @@ import { useStore } from '@/lib/kali/store/useStore'
 import { formatDate, getUrgency } from '@/lib/kali/utils/dates'
 import LabelChip from '../shared/Chip'
 import Avatar from '../shared/Avatar'
+import CardAuthors from './CardAuthors'
 import VideoThumb from '../shared/VideoThumb'
 
 interface CardTileProps {
@@ -209,6 +210,7 @@ function CardTile({ card, index, onOpenCard }: CardTileProps) {
                 )}
               </div>
             )}
+            <CardAuthors card={card} className="mt-2 truncate text-[11px]" style={{ color: 'var(--color-card-text-secondary)' }} />
           </div>
         </div>
       )}

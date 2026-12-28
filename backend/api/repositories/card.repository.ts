@@ -20,6 +20,7 @@ type CreateCardInput = Pick<CardDocument, 'boardId' | 'listId' | 'title'> &
       | 'comments'
       | 'archived'
       | 'done'
+      | 'createdBy'
     >
   >;
 

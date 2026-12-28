@@ -63,6 +63,7 @@ type ListOptions = {
   page: number;
   limit: number;
   actionType?: string;
+  targetId?: string;
 };
 
 export const activityService = {
@@ -109,7 +110,8 @@ export const activityService = {
     const entries = await activityLogRepository.listByBoard(boardId, {
       skip,
       limit: options.limit,
-      actionType: options.actionType
+      actionType: options.actionType,
+      targetId: options.targetId
     });
 
     return withActorNames(entries);

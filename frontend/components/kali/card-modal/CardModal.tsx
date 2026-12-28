@@ -16,6 +16,7 @@ import InlineVideo from '../shared/InlineVideo'
 import MoveToListMenu from './MoveToListMenu'
 import { deleteMedia } from '@/lib/api/mediaApi'
 import CardActivity from './CardActivity'
+import CardAuthors from '../boards/CardAuthors'
 import CardCover from './CardCover'
 import CoverPanel from './CoverPanel'
 
@@ -281,6 +282,7 @@ const { data, updateCard, addActivity, deleteCard, archiveCard, toggleDone, canW
                   in list{' '}
                   <span className="font-medium text-primary-hover">{list.name}</span>
                 </p>
+                <CardAuthors card={card} className="mt-0.5 px-2 text-xs text-text-secondary" />
                 {card.done && (
                   // shortcut: mirrors the backend's DONE_CARD_RETENTION_DAYS default (2); read it from the API if that is ever changed.
                   <p className="mt-1 px-2 text-xs text-warning-text">
