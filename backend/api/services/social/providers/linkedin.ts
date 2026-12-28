@@ -1,4 +1,5 @@
 import {env} from '../../../config/env';
+import {logger} from '../../../logging/logger';
 import {downloadMedia, form, http, assertOk, json, sleep} from './http';
 import {ConnectedAccount, ProviderError, PublishInput, SocialProvider, TokenSet} from './types';
 
@@ -110,10 +111,25 @@ async function uploadVideo(token: string, owner: string, url: string): Promise<s
   await assertOk(done, NAME);
 
   for (let attempt = 0; attempt < 30; attempt += 1) {
-    const state = await json<{status?: string; processingFailureReason?: string}>(
+    const state = await json<{status?: string; processingFailureReason?: string; duration?: number; aspectRatioWidth?: number; aspectRatioHeight?: number}>(
       `https://api.linkedin.com/rest/videos/${encodeURIComponent(value.video)}`,
       NAME,
       {headers: restHeaders(token)}
+    );
+    logger.info(
+      {
+        video: value.video,
+        attempt,
+        bytes: bytes.length,
+        parts: uploadedPartIds.length,
+        partsWithoutId: uploadedPartIds.filter(id => !id).length,
+        status: state.status,
+        reason: state.processingFailureReason,
+        duration: state.duration,
+        width: state.aspectRatioWidth,
+        height: state.aspectRatioHeight
+      },
+      'LinkedIn video status'
     );
     if (state.status === 'AVAILABLE') return value.video;
     if (state.status === 'PROCESSING_FAILED') {
@@ -126,6 +142,26 @@ async function uploadVideo(token: string, owner: string, url: string): Promise<s
     await sleep(4000);
   }
   throw new ProviderError('LinkedIn is still processing the video; will try again', 'MEDIA_PROCESSING', true);
+}
+
+/**
+ * LinkedIn can accept a video post and then never show it. Records what it says
+ * about the post; reading may be refused, and must never fail a published post.
+ */
+async function logPostState(token: string, urn: string, createStatus: number) {
+  try {
+    const res = await http(`https://api.linkedin.com/rest/posts/${encodeURIComponent(urn)}?viewContext=AUTHOR`, {
+      headers: restHeaders(token),
+      timeoutMs: 10_000
+    });
+    const body = (await res.json()) as {lifecycleState?: string; message?: string};
+    logger.info(
+      {urn, createStatus, readStatus: res.status, lifecycleState: body.lifecycleState, reason: body.message},
+      'LinkedIn video post state'
+    );
+  } catch (err) {
+    logger.warn({err, urn, createStatus}, 'Could not read the LinkedIn video post back');
+  }
 }
 
 export const linkedinProvider: SocialProvider = {
@@ -271,6 +307,7 @@ export const linkedinProvider: SocialProvider = {
     });
     await assertOk(res, NAME);
     const urn = res.headers.get('x-restli-id') ?? res.headers.get('x-linkedin-id') ?? '';
+    if (video) await logPostState(token, urn, res.status);
     return {
       externalPostId: urn,
       publishedUrl: urn ? `https://www.linkedin.com/feed/update/${urn}/` : undefined
