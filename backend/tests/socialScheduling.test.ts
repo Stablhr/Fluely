@@ -1023,6 +1023,73 @@ describe('posting a carousel or a video', () => {
   });
 });
 
+describe('a saved post going out for real', () => {
+  const video = {
+    id: 'v1', type: 'video', name: 'clip.mp4', storageUrl: 'https://res.cloudinary.com/demo/video/upload/clip.mp4',
+    size: 200_000, duration: 8, platformCompat: []
+  };
+  const second = {...image, id: 'm2', storageUrl: 'https://res.cloudinary.com/demo/image/upload/second.jpg'};
+
+  /** Schedules through the API, publishes from the database, and returns every call made to the platform. */
+  async function publishSaved(platform: 'facebook' | 'linkedin', media: object[]) {
+    const owner = await member();
+    const api = as(owner.userId);
+    await api.post(`/api/social-accounts/connect/${platform}`, {demo: true});
+    await SocialAccountModel.updateMany({}, {$set: {demo: false, accessTokenEnc: encryptForTest('tok'), tokenExpiresAt: null}});
+    const calls: {url: string; body: string}[] = [];
+    const reply = (body: object) => new Response(JSON.stringify(body), {status: 200});
+    const fetchSpy = jest.spyOn(global, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes('cloudinary')) return new Response(init?.method === 'HEAD' ? null : new Uint8Array(10), {status: 200});
+      calls.push({url, body: String(init?.body ?? '')});
+      if (url.includes('/rest/videos?action=initializeUpload')) {
+        return reply({value: {video: 'urn:li:video:1', uploadInstructions: [{uploadUrl: 'https://up.test/1', firstByte: 0, lastByte: 9}]}});
+      }
+      if (url.includes('/rest/images')) return reply({value: {image: 'urn:li:image:1', uploadUrl: 'https://up.test/i'}});
+      if (url.includes('/rest/videos/')) return reply({status: 'AVAILABLE'});
+      if (url.endsWith('/rest/posts')) return new Response(null, {status: 201, headers: {'x-restli-id': 'urn:li:share:9'}});
+      if (url.includes('graph.facebook.com')) return reply({id: '1', status: {video_status: 'ready'}});
+      return reply({});
+    });
+    const mode = `${platform.toUpperCase()}_MODE`;
+    try {
+      await api.post('/api/social-posts', draft('live', [platform], media));
+      const when = new Date(Date.now() + 3600_000).toISOString();
+      const scheduled = await api.post('/api/social-posts/live/schedule', {
+        scheduledDate: when.slice(0, 10), scheduledTime: when.slice(11, 16), timezone: 'UTC'
+      });
+      expect(scheduled.body.jobsCreated).toHaveLength(1);
+      await PublishingJobModel.updateMany({}, {$set: {runAt: new Date()}});
+      (env as Record<string, unknown>)[mode] = 'live';
+      const job = await PublishingJobModel.findOne().exec();
+      expect(await runPublishingJob(job!._id.toString())).toEqual({status: 'completed'});
+      return calls;
+    } finally {
+      (env as Record<string, unknown>)[mode] = undefined;
+      fetchSpy.mockRestore();
+    }
+  }
+
+  it('sends a video to LinkedIn as a video, not as an image', async () => {
+    const calls = await publishSaved('linkedin', [video]);
+    expect(calls.some(c => c.url.includes('/rest/images'))).toBe(false);
+    const post = JSON.parse(calls.find(c => c.url.endsWith('/rest/posts'))!.body);
+    expect(post.content.media.id).toBe('urn:li:video:1');
+    expect(post.commentary).toBe('We launched');
+  });
+
+  it('sends a video to Facebook as a video', async () => {
+    const calls = await publishSaved('facebook', [video]);
+    expect(calls.find(c => c.url.endsWith('/videos'))?.body).toContain(encodeURIComponent(video.storageUrl));
+  });
+
+  it('attaches every photo of a carousel on Facebook', async () => {
+    const calls = await publishSaved('facebook', [image, second]);
+    expect(calls.filter(c => c.url.endsWith('/photos'))).toHaveLength(2);
+    expect(decodeURIComponent(calls.find(c => c.url.endsWith('/feed'))!.body)).toMatch(/attached_media\[0\].*attached_media\[1\]/);
+  });
+});
+
 describe('preview before scheduling', () => {
   it('shows the final text, the account and what would stop the post, without saving anything', async () => {
     const owner = await member();

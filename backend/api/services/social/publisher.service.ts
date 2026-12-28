@@ -5,7 +5,7 @@ import {PLATFORM_LABELS, PostStatus, REMINDER_ACCOUNT_TYPE, SchedulablePlatform}
 import {logger} from '../../logging/logger';
 import {PublishingJobDocument, PublishingJobModel} from '../../models/PublishingJob.model';
 import {SocialAccountModel} from '../../models/SocialAccount.model';
-import {PlatformTarget, SocialPostDocument, SocialPostModel} from '../../models/SocialPost.model';
+import {PostMedia, PlatformTarget, SocialPostDocument, SocialPostModel} from '../../models/SocialPost.model';
 import {notificationService} from '../notification.service';
 import {socialAccountService} from './accounts.service';
 import {getProvider, platformMode, validateContent} from './providers/registry';
@@ -67,7 +67,8 @@ export function contentFor(
     title: post.title,
     text: composeText(caption ?? '', target.hashtags ?? []),
     hashtags: (target.hashtags ?? []).map(tag => tag.replace(/^#+/, '')),
-    media: post.media ?? [],
+    // Files of a post loaded from the database are Mongoose objects, which lose their type when spread.
+    media: (post.media ?? []).map(item => (item as PostMedia & {toObject?: () => PostMedia}).toObject?.() ?? item),
     visibility: target.visibility ?? 'public',
     altText: target.altText,
     link: target.deepLink
