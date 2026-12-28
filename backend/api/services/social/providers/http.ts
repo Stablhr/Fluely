@@ -121,8 +121,14 @@ export async function downloadMedia(
       res.status >= 500
     );
   }
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  const expected = Number(res.headers.get('content-length') ?? 0);
+  // A short read would be uploaded as a broken file.
+  if (bytes.length === 0 || (expected > 0 && !res.headers.get('content-encoding') && bytes.length !== expected)) {
+    throw new ProviderError(`${platform}: the media file did not download completely`, 'MEDIA_INCOMPLETE', true);
+  }
   return {
-    bytes: new Uint8Array(await res.arrayBuffer()),
+    bytes,
     type: res.headers.get('content-type') ?? 'application/octet-stream'
   };
 }

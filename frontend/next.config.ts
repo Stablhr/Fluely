@@ -19,6 +19,11 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [
       {
+        // TikTok only fetches photos from a domain verified with it (backend `onOwnDomain`).
+        source: '/social-media/image/upload/:path*',
+        destination: `https://res.cloudinary.com/${process.env.CLOUDINARY_CLOUD_NAME ?? 'xlmidxp0'}/image/upload/:path*`
+      },
+      {
         source: '/api/:path*',
         destination: `${API_PROXY_ORIGIN}/api/:path*`
       }

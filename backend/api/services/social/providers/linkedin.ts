@@ -1,12 +1,12 @@
 import {env} from '../../../config/env';
-import {downloadMedia, form, http, assertOk, json} from './http';
+import {downloadMedia, form, http, assertOk, json, sleep} from './http';
 import {ConnectedAccount, ProviderError, PublishInput, SocialProvider, TokenSet} from './types';
 
 /**
  * LinkedIn: personal profiles through "Share on LinkedIn" (`w_member_social`),
  * Company Pages through the Community Management API once LinkedIn approves
  * it (`LINKEDIN_ORGANIZATIONS=true`). Posts use the versioned `/rest/posts`
- * API. Text and images are supported; video is not built yet.
+ * API: text, one or more images, or one video.
  */
 
 const NAME = 'LinkedIn';
@@ -74,6 +74,58 @@ async function uploadImage(token: string, owner: string, url: string): Promise<s
   });
   await assertOk(put, NAME);
   return init.value.image;
+}
+
+/** Uploads in the parts LinkedIn asks for, then waits until it has processed the video. */
+async function uploadVideo(token: string, owner: string, url: string): Promise<string> {
+  const {bytes} = await downloadMedia(url, NAME);
+  const {value} = await json<{
+    value: {video: string; uploadToken?: string; uploadInstructions: {uploadUrl: string; firstByte: number; lastByte: number}[]};
+  }>('https://api.linkedin.com/rest/videos?action=initializeUpload', NAME, {
+    method: 'POST',
+    headers: restHeaders(token),
+    body: JSON.stringify({
+      initializeUploadRequest: {owner, fileSizeBytes: bytes.length, uploadCaptions: false, uploadThumbnail: false}
+    })
+  });
+
+  const uploadedPartIds: string[] = [];
+  for (const part of value.uploadInstructions) {
+    const res = await http(part.uploadUrl, {
+      method: 'PUT',
+      headers: {'Content-Type': 'application/octet-stream'},
+      body: bytes.subarray(part.firstByte, part.lastByte + 1),
+      timeoutMs: 120_000
+    });
+    await assertOk(res, NAME);
+    uploadedPartIds.push((res.headers.get('etag') ?? '').replace(/"/g, ''));
+  }
+  const done = await http('https://api.linkedin.com/rest/videos?action=finalizeUpload', {
+    method: 'POST',
+    headers: restHeaders(token),
+    body: JSON.stringify({
+      finalizeUploadRequest: {video: value.video, uploadToken: value.uploadToken ?? '', uploadedPartIds}
+    })
+  });
+  await assertOk(done, NAME);
+
+  for (let attempt = 0; attempt < 30; attempt += 1) {
+    const state = await json<{status?: string; processingFailureReason?: string}>(
+      `https://api.linkedin.com/rest/videos/${encodeURIComponent(value.video)}`,
+      NAME,
+      {headers: restHeaders(token)}
+    );
+    if (state.status === 'AVAILABLE') return value.video;
+    if (state.status === 'PROCESSING_FAILED') {
+      throw new ProviderError(
+        `LinkedIn could not process the video: ${state.processingFailureReason ?? 'unknown reason'}`,
+        'MEDIA_REJECTED',
+        false
+      );
+    }
+    await sleep(4000);
+  }
+  throw new ProviderError('LinkedIn is still processing the video; will try again', 'MEDIA_PROCESSING', true);
 }
 
 export const linkedinProvider: SocialProvider = {
@@ -188,11 +240,9 @@ export const linkedinProvider: SocialProvider = {
   async publish({account, content}: PublishInput) {
     const token = account.accessToken;
     const author = account.platformAccountId;
-    if (content.media.some(m => m.type !== 'image')) {
-      throw new ProviderError('LinkedIn: only text and image posts are supported for now', 'UNSUPPORTED_MEDIA', false);
-    }
+    const video = content.media.find(m => m.type === 'video');
     const images: string[] = [];
-    for (const item of content.media.slice(0, 20)) {
+    for (const item of video ? [] : content.media.slice(0, 20)) {
       images.push(await uploadImage(token, author, item.storageUrl as string));
     }
 
@@ -204,7 +254,10 @@ export const linkedinProvider: SocialProvider = {
       lifecycleState: 'PUBLISHED',
       isReshareDisabledByAuthor: false
     };
-    if (images.length === 1) {
+    if (video) {
+      const id = await uploadVideo(token, author, video.storageUrl as string);
+      body.content = {media: {id, title: content.title || 'Video'}};
+    } else if (images.length === 1) {
       body.content = {media: {id: images[0], altText: content.altText ?? ''}};
     } else if (images.length > 1) {
       body.content = {multiImage: {images: images.map(id => ({id, altText: content.altText ?? ''}))}};

@@ -233,6 +233,9 @@ export const socialAccountService = {
       );
     }
 
+    if (demo && platformMode(platform) === 'live') {
+      throw new ApiError(400, ErrorCodes.VALIDATION_ERROR, `Connect a real ${PLATFORM_LABELS[platform]} account`);
+    }
     if (demo) {
       const [account] = await saveAccounts(
         workspaceId,

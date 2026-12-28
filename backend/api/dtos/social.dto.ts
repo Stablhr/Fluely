@@ -88,6 +88,13 @@ const postFields = {
   notes: z.string().max(10000).nullish().transform(v => v ?? undefined)
 };
 
+export const postPreviewSchema = z.object({
+  title: postFields.title,
+  caption: postFields.caption,
+  platforms: postFields.platforms,
+  media: postFields.media
+});
+
 export const postCreateSchema = z.object({id: z.string().min(1).max(100), ...postFields});
 
 export const postPatchSchema = z

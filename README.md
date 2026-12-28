@@ -103,7 +103,8 @@ Known limitations:
   open connections. Changes appear within a few seconds instead of instantly.
 - **Facebook can only post to Pages**, not personal profiles, and **Instagram only to professional
   (Business or Creator) accounts**, with an image or video. Those are Meta API rules.
-- **TikTok and YouTube publishing** run in dry-run mode until the platforms approve the app.
+- **TikTok** posts are visible only to the account owner until TikTok audits the app. **YouTube** needs its
+  Google keys first.
 - **Without QStash**, production posts go out with the daily cron instead of at the exact minute.
 - **The media library** in Social Posting is still stored in the browser only.
 
@@ -163,7 +164,7 @@ Gmail, Resend, Mailtrap) and a Cloudinary account.
 **Gotchas**
 - Set `RATE_LIMIT_ENABLED=false` while testing locally, or repeated sign-ins will lock you out for 15 minutes.
 - Another app on localhost signing you out? Set a unique `COOKIE_PREFIX` in `backend/.env`.
-- Social publishing is optional. Platforms default to `dryrun`. See
+- Social publishing is optional. Platforms default to `dryrun` outside production. See
   [docs/SOCIAL_SCHEDULING_SETUP.md](docs/SOCIAL_SCHEDULING_SETUP.md) to connect real accounts.
 
 <details>

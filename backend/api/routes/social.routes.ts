@@ -14,6 +14,7 @@ import {
   platformBodySchema,
   platformParamsSchema,
   postCreateSchema,
+  postPreviewSchema,
   postIdParamsSchema,
   postImportSchema,
   postListQuerySchema,
@@ -75,6 +76,12 @@ socialPostRoutes.post(
   authActionLimiter,
   validateRequest({body: postCreateSchema}),
   socialPostController.create
+);
+socialPostRoutes.post(
+  '/preview',
+  authReadLimiter,
+  validateRequest({body: postPreviewSchema}),
+  socialPostController.preview
 );
 socialPostRoutes.post(
   '/import',

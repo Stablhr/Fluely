@@ -12,6 +12,7 @@ export interface MediaLibraryItem {
   mimeType?: string
   size: number
   dataUrl: string
+  mediaId?: string
   platformCompat: SocialMediaAttachment['platformCompat']
   addedAt: string
 }
@@ -71,6 +72,7 @@ export function useMediaLibrary() {
       mimeType: media.mimeType,
       size: media.size,
       dataUrl: media.dataUrl,
+      mediaId: media.mediaId,
       platformCompat: media.platformCompat ?? [],
       addedAt: new Date().toISOString(),
     }

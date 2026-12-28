@@ -22,6 +22,8 @@ export interface MediaDto {
   publicId?: string;
   mimeType: string;
   sizeBytes: number;
+  /** Seconds; only on videos just uploaded from this browser. */
+  duration?: number;
   createdAt: string;
 }
 
@@ -58,12 +60,13 @@ const EXTENSION_MIME: Record<string, string> = {
   gif: "image/gif",
   webp: "image/webp",
   avif: "image/avif",
+  heic: "image/heic",
   pdf: "application/pdf",
   txt: "text/plain",
 };
 
 export function mimeTypeFor(file: File): string {
-  if (file.type) return file.type;
+  if (file.type && file.type !== "application/octet-stream") return file.type;
   const ext = file.name.split(".").pop()?.toLowerCase() ?? "";
   return EXTENSION_MIME[ext] ?? "application/octet-stream";
 }
@@ -159,7 +162,7 @@ export async function uploadMediaDirect(
   const CHUNK_SIZE = 6 * 1024 * 1024
   const total = file.size
   let offset = 0
-  let uploaded: { secure_url: string; public_id: string; resource_type: string } | null = null
+  let uploaded: { secure_url: string; public_id: string; resource_type: string; duration?: number } | null = null
   // Cloudinary stitches chunks together only when they share this id; without it
   // every chunk after the first is treated as a new, incomplete upload.
   const uploadId = crypto.randomUUID()
@@ -193,6 +196,8 @@ export async function uploadMediaDirect(
       url?: string
       public_id?: string
       resource_type?: string
+      bytes?: number
+      duration?: number
       error?: { message?: string }
     } | null = null
     try {
@@ -209,10 +214,15 @@ export async function uploadMediaDirect(
     // The final chunk's response carries the full upload result.
     const secureUrl = json?.secure_url || json?.url
     if (json && secureUrl && json.public_id) {
+      // A stored file of another size would be a damaged copy.
+      if (json.bytes !== undefined && json.bytes !== total) {
+        throw new Error('The upload was incomplete. Try again.')
+      }
       uploaded = {
         secure_url: secureUrl,
         public_id: json.public_id,
         resource_type: json.resource_type || 'auto',
+        duration: json.duration,
       }
     }
 
@@ -234,5 +244,5 @@ export async function uploadMediaDirect(
     sizeBytes: file.size,
     resourceType: uploaded.resource_type || 'auto',
   })
-  return data.item
+  return { ...data.item, duration: uploaded.duration }
 }

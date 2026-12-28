@@ -8,6 +8,7 @@ import {youtubeProvider} from './youtube';
 import {SocialProvider} from './types';
 import {instagramLoginConfigured} from './instagramLogin';
 import {instagramUnifiedConfigured} from './instagramUnified';
+import {videoFormatProblem} from '../media';
 
 const providers: Record<SchedulablePlatform, SocialProvider> = {
   instagram: instagramProvider,
@@ -29,9 +30,9 @@ const MODE_ENV: Record<SchedulablePlatform, keyof typeof env> = {
   linkedin: 'LINKEDIN_MODE'
 };
 
-/** `<PLATFORM>_MODE`; dry-run until a platform approves the app. */
+/** `<PLATFORM>_MODE`. Without one, production posts for real and other environments only simulate. */
 export function platformMode(platform: SchedulablePlatform): PlatformMode {
-  return (env[MODE_ENV[platform]] as PlatformMode | undefined) ?? 'dryrun';
+  return (env[MODE_ENV[platform]] as PlatformMode | undefined) ?? (env.NODE_ENV === 'production' ? 'live' : 'dryrun');
 }
 
 /** What the frontend needs to render the Connect buttons. */
@@ -56,6 +57,14 @@ const CAPTION_LIMITS: Record<SchedulablePlatform, number> = {
   linkedin: 3000
 };
 
+const VIDEO_LIMITS: Record<SchedulablePlatform, {minSeconds: number; maxSeconds: number; maxVideoMb: number}> = {
+  instagram: {minSeconds: 3, maxSeconds: 15 * 60, maxVideoMb: 300},
+  facebook: {minSeconds: 1, maxSeconds: 20 * 60, maxVideoMb: 1024},
+  tiktok: {minSeconds: 3, maxSeconds: 10 * 60, maxVideoMb: 4096},
+  youtube: {minSeconds: 1, maxSeconds: 15 * 60, maxVideoMb: 4096},
+  linkedin: {minSeconds: 3, maxSeconds: 30 * 60, maxVideoMb: 500}
+};
+
 /**
  * Each platform's content rules, checked when a post is scheduled and again
  * before it is published. They apply in dry-run mode too, so a simulated
@@ -77,11 +86,22 @@ export function validateContent(
     errors.push('Every media file has to finish uploading before the post can be scheduled');
   }
 
+  if (content.media.some(m => m.type === 'audio')) errors.push(`${label} does not accept audio files`);
+  const {minSeconds, maxSeconds, maxVideoMb} = VIDEO_LIMITS[platform];
+  for (const video of videos) {
+    const problem = videoFormatProblem(platform, video);
+    if (problem) errors.push(`${label}: ${problem}`);
+    if (video.duration && video.duration < minSeconds) errors.push(`${label} videos must be at least ${minSeconds} seconds long`);
+    if (video.duration && video.duration > maxSeconds) {
+      errors.push(`${label} videos can be at most ${Math.floor(maxSeconds / 60)} minutes long`);
+    }
+    if (video.size > maxVideoMb * 1024 * 1024) errors.push(`${label} videos can be at most ${maxVideoMb} MB`);
+  }
+
   switch (platform) {
     case 'instagram':
       if (content.media.length === 0) errors.push('Instagram posts need an image or a video');
       if (content.media.length > 10) errors.push('Instagram allows at most 10 media items per post');
-      if (content.media.some(m => m.type === 'audio')) errors.push('Instagram does not accept audio files');
       if (content.hashtags.length > 30) errors.push('Instagram allows at most 30 hashtags');
       break;
     case 'facebook':
@@ -91,15 +111,17 @@ export function validateContent(
       }
       break;
     case 'tiktok':
-      if (videos.length !== 1) errors.push('TikTok posts need exactly one video');
+      if (!(videos.length === 1 && images.length === 0) && !(videos.length === 0 && images.length > 0)) {
+        errors.push('TikTok posts need one video or some photos, not both');
+      }
       break;
     case 'youtube':
       if (videos.length !== 1) errors.push('YouTube posts need exactly one video');
       break;
     case 'linkedin':
-      if (!content.text.trim() && content.media.length === 0) errors.push('LinkedIn posts need text or an image');
-      if (videos.length > 0 || content.media.some(m => m.type === 'audio')) {
-        errors.push('LinkedIn posts support text and images for now');
+      if (!content.text.trim() && content.media.length === 0) errors.push('LinkedIn posts need text or media');
+      if (videos.length > 1 || (videos.length === 1 && images.length > 0)) {
+        errors.push('LinkedIn posts can have one video, or images, not both');
       }
       if (images.length > 20) errors.push('LinkedIn allows at most 20 images per post');
       break;

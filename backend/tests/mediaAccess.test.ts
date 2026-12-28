@@ -41,12 +41,17 @@ jest.mock('../api/services/cloudinary.service', () => ({
     `${scope.cardId ? 'fluely/tasks' : scope.boardId ? 'fluely/boards' : 'fluely/content-planner'}/${ownerId}`
 }));
 
+jest.mock('../api/models/SocialPost.model', () => ({
+  SocialPostModel: {exists: jest.fn(async () => null)}
+}));
+
 jest.mock('../api/repositories/card.repository', () => ({
   cardRepository: {
     findByIdForBoard: jest.fn()
   }
 }));
 
+import {SocialPostModel} from '../api/models/SocialPost.model';
 import {mediaRepository} from '../api/repositories/media.repository';
 import {boardRepository} from '../api/repositories/board.repository';
 import {boardCollaboratorRepository} from '../api/repositories/boardCollaborator.repository';
@@ -469,6 +474,14 @@ describe('mediaService.remove', () => {
       mediaService.remove(OWNER, 'fffffffffffffffffffffff1')
     ).resolves.toBeUndefined();
     expect(mockedMedia.deleteByIdForOwner).toHaveBeenCalled();
+  });
+
+  it('keeps a file that a social post still uses', async () => {
+    mockedMedia.findByIdForOwner.mockResolvedValue(mediaRow());
+    (SocialPostModel.exists as jest.Mock).mockResolvedValueOnce({_id: 'post'});
+
+    await expect(mediaService.remove(OWNER, 'fffffffffffffffffffffff1')).rejects.toMatchObject({statusCode: 409});
+    expect(mockedMedia.deleteByIdForOwner).not.toHaveBeenCalled();
   });
 
   it('rejects a viewer deleting an attachment with 403', async () => {

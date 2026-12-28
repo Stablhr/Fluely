@@ -137,6 +137,25 @@ async function post(path: string, label: string, values: Record<string, string |
   });
 }
 
+/**
+ * Facebook answers before it has processed the video. Check for a while, so one
+ * it cannot read is reported as failed instead of posted. No answer is not a failure.
+ */
+async function assertVideoAccepted(id: string, token: string) {
+  for (let attempt = 0; attempt < 24; attempt += 1) {
+    const res = await json<{status?: {video_status?: string}}>(
+      graph(`/${id}?${new URLSearchParams({fields: 'status', access_token: token})}`),
+      'Facebook'
+    ).catch(() => null);
+    const state = res?.status?.video_status;
+    if (!state || state === 'ready') return;
+    if (state === 'error' || state === 'expired') {
+      throw new ProviderError('Facebook could not process the video', 'MEDIA_REJECTED', false);
+    }
+    await sleep(5000);
+  }
+}
+
 export const facebookProvider: SocialProvider = {
   platform: 'facebook',
   isConfigured: () => Boolean(env.META_APP_ID && env.META_APP_SECRET),
@@ -167,6 +186,7 @@ export const facebookProvider: SocialProvider = {
         description: content.text,
         access_token: token
       });
+      await assertVideoAccepted(res.id, token);
       return {externalPostId: res.id, publishedUrl: `https://www.facebook.com/${pageId}/videos/${res.id}`};
     }
     if (images.length === 1) {
@@ -207,18 +227,12 @@ export function instagramApiBase(accountType: string): string {
     : `https://graph.facebook.com/${env.META_GRAPH_VERSION}`;
 }
 
-/**
- * Instagram accepts only JPEG images. Cloudinary converts on delivery when
- * the extension says so, so other formats are requested as .jpg.
- */
-export function asInstagramImageUrl(url: string | undefined): string | undefined {
-  if (!url || !/res\.cloudinary\.com\/[^/]+\/image\/upload\//.test(url)) return url;
-  return /\.jpe?g(\?|$)/i.test(url) ? url : url.replace(/(\.[a-z0-9]+)?(\?.*)?$/i, '.jpg$2');
-}
+/** Longest one post may wait for Instagram: the function itself is cut off at 5 minutes. */
+const CONTAINER_WAIT_MS = 200_000;
 
-/** Instagram containers for video (and carousels) are processed asynchronously. */
-async function waitForContainer(base: string, id: string, token: string) {
-  for (let attempt = 0; attempt < 20; attempt += 1) {
+/** Instagram fetches and processes each container on its side; publishing earlier is refused. */
+async function waitForContainer(base: string, id: string, token: string, deadline: number) {
+  do {
     const status = await json<{status_code?: string; status?: string}>(
       `${base}/${id}?${new URLSearchParams({fields: 'status_code,status', access_token: token})}`,
       'Instagram'
@@ -228,8 +242,8 @@ async function waitForContainer(base: string, id: string, token: string) {
       throw new ProviderError(`Instagram could not process the media: ${status.status ?? status.status_code}`, 'MEDIA_REJECTED', false);
     }
     await sleep(3000);
-  }
-  throw new ProviderError('Instagram is still processing the video; will try again', 'MEDIA_PROCESSING', true);
+  } while (Date.now() < deadline);
+  throw new ProviderError('Instagram is still processing the media; will try again', 'MEDIA_PROCESSING', true);
 }
 
 async function postTo(url: string, values: Record<string, string | undefined>) {
@@ -245,18 +259,19 @@ export async function publishToInstagram({account, content}: PublishInput) {
   const base = instagramApiBase(account.accountType);
   const igId = account.platformAccountId;
   const token = account.accessToken;
-  const media = content.media.filter(m => m.type === 'image' || m.type === 'video').slice(0, 10);
+  const media = content.media.slice(0, 10);
+  const deadline = Date.now() + CONTAINER_WAIT_MS;
 
   const containerFor = async (item: (typeof media)[number], carouselItem: boolean) => {
     const values: Record<string, string | undefined> =
       item.type === 'video'
         ? {media_type: carouselItem ? 'VIDEO' : 'REELS', video_url: item.storageUrl}
-        : {image_url: asInstagramImageUrl(item.storageUrl), alt_text: content.altText};
+        : {image_url: item.storageUrl, alt_text: content.altText};
     if (carouselItem) values.is_carousel_item = 'true';
     else values.caption = content.text;
     values.access_token = token;
     const res = await postTo(`${base}/${igId}/media`, values);
-    if (item.type === 'video') await waitForContainer(base, res.id, token);
+    await waitForContainer(base, res.id, token, deadline);
     return res.id;
   };
 
@@ -264,15 +279,15 @@ export async function publishToInstagram({account, content}: PublishInput) {
   if (media.length === 1) {
     creationId = await containerFor(media[0], false);
   } else {
-    const children: string[] = [];
-    for (const item of media) children.push(await containerFor(item, true));
+    // Together, so several videos share the wait; the order of the slides is kept.
+    const children = await Promise.all(media.map(item => containerFor(item, true)));
     const carousel = await postTo(`${base}/${igId}/media`, {
       media_type: 'CAROUSEL',
       children: children.join(','),
       caption: content.text,
       access_token: token
     });
-    await waitForContainer(base, carousel.id, token);
+    await waitForContainer(base, carousel.id, token, deadline);
     creationId = carousel.id;
   }
 
