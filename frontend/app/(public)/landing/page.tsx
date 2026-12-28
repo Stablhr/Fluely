@@ -5,6 +5,7 @@ import Reveal from '@/components/landing/Reveal';
 import FeatureExplorer from '@/components/landing/FeatureExplorer';
 import ScrollText from '@/components/landing/ScrollText';
 import Clouds from '@/components/landing/Clouds';
+import HeroField from '@/components/landing/HeroField';
 import PlatformIcon from '@/components/kali/social/PlatformIcon';
 import {
   ArrowRight,
@@ -21,9 +22,9 @@ import {
   MonitorSmartphone,
   Send,
   Share2,
-  Sparkles,
   Tags,
-  Users
+  Users,
+  type LucideIcon
 } from 'lucide-react';
 
 const MORE_FEATURES = [
@@ -64,8 +65,8 @@ const PLANS = [
   }
 ] as const;
 
-/** Section label pill, like "✦ Features". */
-function Eyebrow({icon: Icon, children}: {icon: typeof Sparkles; children: ReactNode}) {
+/** Section label pill: a small icon and a word. */
+function Eyebrow({icon: Icon, children}: {icon: LucideIcon; children: ReactNode}) {
   return (
     <p className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card/80 px-3 py-1 text-xs font-medium text-muted-foreground shadow-sm backdrop-blur">
       <Icon size={13} className="text-primary-text" aria-hidden />
@@ -123,7 +124,7 @@ function PostPanelShot() {
 }
 
 /** Two-by-two list of small features with hairline dividers, as in the panels. */
-function MiniFeatures({items}: {items: {icon: typeof Sparkles; title: string; text: string}[]}) {
+function MiniFeatures({items}: {items: {icon: LucideIcon; title: string; text: string}[]}) {
   return (
     <div className="mt-8 grid grid-cols-1 gap-x-8 sm:grid-cols-2">
       {items.map(({icon: Icon, title, text}, i) => (
@@ -157,15 +158,11 @@ export default function HomePage() {
       {/* Hero: slides under the floating nav so its sky shows behind it. */}
       <section className="relative -mt-[4.25rem] overflow-hidden px-6 pt-36 pb-10 text-center sm:pt-40">
         <div aria-hidden className="pointer-events-none absolute inset-0 bg-linear-to-b from-primary/15 via-primary/[0.06] to-background" />
-        <Clouds />
-        <div
-          aria-hidden
-          className="animate-halo pointer-events-none absolute left-1/2 top-24 h-72 w-[720px] -translate-x-1/2 rounded-full bg-primary/20 blur-3xl"
-        />
+        <HeroField />
         <div className="stagger relative mx-auto max-w-4xl">
           <p className="mx-auto inline-flex items-center gap-2 rounded-full border border-border bg-card/80 py-1 pl-1 pr-3 text-xs font-medium text-foreground shadow-sm backdrop-blur">
-            <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 text-primary-text">
-              <Sparkles size={12} aria-hidden /> New
+            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-primary-text">
+              New
             </span>
             Schedule posts to Facebook and LinkedIn
           </p>
@@ -328,7 +325,7 @@ export default function HomePage() {
       <section id="plans" className="scroll-mt-24 px-6 pb-24">
         <Reveal className="mx-auto max-w-4xl">
           <div className="text-center">
-            <Eyebrow icon={Sparkles}>Plans</Eyebrow>
+            <Eyebrow icon={Tags}>Plans</Eyebrow>
             <ScrollText
               as="h2"
               text={`Choose how you'll use ${BRAND.name}`}

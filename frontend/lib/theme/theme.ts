@@ -103,7 +103,7 @@ export type ThemeOrigin = {x: number; y: number};
 const REVEAL_MS = 560;
 const FADE_MS = 320;
 
-function motionReduced(): boolean {
+export function motionReduced(): boolean {
   const pref = getDisplayPreferences().motion;
   if (pref === 'reduce') return true;
   if (pref === 'full') return false;
