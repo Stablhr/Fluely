@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type {ReactNode} from 'react';
 import {BRAND} from '@/lib/brand';
+import {WORKSPACE_PEOPLE, WORKSPACE_PRICE} from '@/lib/plans';
 import Reveal from '@/components/landing/Reveal';
 import FeatureExplorer from '@/components/landing/FeatureExplorer';
 import ScrollScenes from '@/components/landing/ScrollScenes';
@@ -54,15 +55,19 @@ const MORE_FEATURES = [
 const PLANS = [
   {
     value: 'personal',
-    name: 'Personal',
+    name: 'Free',
+    price: '$0',
+    per: 'forever',
     description: 'For planning your own projects.',
-    features: ['Boards, lists and cards', 'Weekly schedule of due dates', 'Share boards by invite']
+    features: ['Boards, lists and cards', 'Weekly schedule of due dates', 'For personal use only']
   },
   {
     value: 'workspace',
     name: 'Workspace',
+    price: WORKSPACE_PRICE,
+    per: 'per person / month',
     description: 'For teams that also run social media.',
-    features: ['Everything in Personal', 'Schedule posts to Facebook, LinkedIn and more', 'Connected social accounts']
+    features: ['Everything in Free', `Invite your team, up to ${WORKSPACE_PEOPLE} people`, 'Schedule posts to Facebook, LinkedIn and more', 'Connected social accounts']
   }
 ] as const;
 
@@ -337,7 +342,7 @@ export default function HomePage() {
             <ScrollText
               as="p"
               delay={300}
-              text="Both are free. You can switch any time in Settings."
+              text="Workspace is free during early access. You can switch any time in Settings."
               className="mt-4 text-muted-foreground"
             />
           </div>
@@ -361,7 +366,8 @@ export default function HomePage() {
                   <h3 className="text-xl font-semibold">{plan.name}</h3>
                   <p className="mt-1 text-sm text-muted-foreground">{plan.description}</p>
                   <p className="mt-5 text-4xl font-semibold tracking-tight">
-                    Free
+                    {plan.price}
+                    <span className="ml-2 text-sm font-normal tracking-normal text-muted-foreground">{plan.per}</span>
                   </p>
                   <ul className="mt-6 flex-1 space-y-2.5 text-sm">
                     {plan.features.map(feature => (

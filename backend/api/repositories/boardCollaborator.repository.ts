@@ -77,6 +77,19 @@ export const boardCollaboratorRepository = {
   listPendingForUser: (userId: Types.ObjectId) =>
     BoardCollaboratorModel.find({userId, status: 'pending'}).exec(),
 
+  /** Everyone on these boards or holding a live invitation: user ids, or emails for people with no account. */
+  listPeopleOnBoards: async (boardIds: Types.ObjectId[]): Promise<(Types.ObjectId | string)[]> => {
+    const live = {$gt: new Date()};
+    const [people, emails] = await Promise.all([
+      BoardCollaboratorModel.distinct('userId', {
+        boardId: {$in: boardIds},
+        $or: [{status: 'accepted'}, {status: 'pending', $or: [{expiresAt: null}, {expiresAt: live}]}]
+      }).exec(),
+      BoardEmailInviteModel.distinct('email', {boardId: {$in: boardIds}, expiresAt: live}).exec()
+    ]);
+    return [...people, ...emails];
+  },
+
   countAcceptedForBoard: (boardId: Types.ObjectId) =>
     BoardCollaboratorModel.countDocuments({boardId, status: 'accepted'}).exec(),
 

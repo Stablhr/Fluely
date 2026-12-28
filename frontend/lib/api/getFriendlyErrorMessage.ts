@@ -89,6 +89,9 @@ export function getFriendlyErrorMessage(
         return "You don't have permission to do that. Ask the board owner for edit access.";
       case "LIST_NOT_FOUND":
         return "That list no longer exists.";
+      case "PLAN_UPGRADE_REQUIRED":
+      case "PEOPLE_LIMIT_REACHED":
+        return error.message;
       case "CANNOT_INVITE_SELF":
         return "You cannot invite yourself to a board you already own.";
       case "CANNOT_MODIFY_OWNER":

@@ -10,6 +10,7 @@ import {BoardDocument} from '../models/Board.model';
 import {CollaboratorRole, CollaboratorStatus} from '../constants/product';
 import {notificationService} from './notification.service';
 import {activityService} from './activity.service';
+import {assertCanAddPerson} from './plan.service';
 import {bumpBoardRevision} from './boardRevision';
 import {withProductTransaction, ProductSession} from '../utils/transaction';
 import {createSecureToken, hashToken} from '../utils/crypto';
@@ -42,6 +43,7 @@ function serializeEmailInvite(row: BoardEmailInviteDocument) {
 
 /** Owner invites an address with no account: store it by email and send a sign-up link. */
 async function inviteByEmail(actor: Actor, board: BoardDocument, email: string, role: CollaboratorRole) {
+  await assertCanAddPerson(board.ownerId, email.toLowerCase());
   // shortcut: counts invites still stored, so invite-then-cancel slips past it (the 120/15 min action
   // limit still applies); keep a separate send log if abuse shows up.
   const sentToday = await BoardEmailInviteModel.countDocuments({
@@ -228,6 +230,7 @@ export const boardCollaboratorService = {
         'An invitation is already pending for this person'
       );
     }
+    await assertCanAddPerson(board.ownerId, invitee._id);
 
     const token = createSecureToken();
     const tokenHash = hashToken(token);
@@ -489,6 +492,7 @@ export const boardCollaboratorService = {
     if (since < 60 * 1000) {
       throw new ApiError(429, ErrorCodes.RATE_LIMIT_EXCEEDED, 'Please wait before resending');
     }
+    await assertCanAddPerson(board.ownerId, row.userId);
 
     const invitee = await userRepository.findById(row.userId.toString());
     if (!invitee) {

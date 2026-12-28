@@ -71,7 +71,7 @@ export function usePreferences() {
 }
 
 /**
- * True when the account is on the Personal plan, which hides Social Posting.
+ * True when the account is on the Free plan (`personal`): no Social Posting, no invites.
  * Reads the same cached profile as `usePreferences`; until it loads, the
  * account counts as Workspace (the default for every existing account).
  */

@@ -56,7 +56,7 @@ const SECTIONS = [
   { id: 'appearance', label: 'Appearance', icon: Palette, description: 'Theme, density, and motion.' },
   { id: 'notifications', label: 'Notifications', icon: Bell, description: 'In-app and email alerts.' },
   { id: 'accounts', label: 'Connected accounts', icon: Link2, description: 'Social accounts your workspace posts to.' },
-  { id: 'plan', label: 'Plan', icon: Layers, description: 'Personal or Workspace.' },
+  { id: 'plan', label: 'Plan', icon: Layers, description: 'Free or Workspace.' },
   { id: 'sharing', label: 'Sharing & Privacy', icon: Shield, description: 'Default visibility and privacy.' },
   { id: 'danger', label: 'Danger Zone', icon: AlertTriangle, description: 'Destructive actions.' },
 ] as const

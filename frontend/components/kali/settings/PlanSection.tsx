@@ -2,12 +2,13 @@
 
 import { Layers, User } from 'lucide-react'
 import type { AccountPlan } from '@/lib/api/profileApi'
+import { WORKSPACE_PEOPLE, WORKSPACE_PRICE } from '@/lib/plans'
 import { usePreferences } from './usePreferences'
 import { SettingsCard } from './controls'
 
 const OPTIONS: { value: AccountPlan; label: string; description: string; icon: typeof User }[] = [
-  { value: 'personal', label: 'Personal', description: 'Boards, cards and your schedule. No social media posting.', icon: User },
-  { value: 'workspace', label: 'Workspace', description: 'Everything in Personal, plus scheduling posts to social media.', icon: Layers },
+  { value: 'personal', label: 'Free', description: 'Boards, lists and cards for personal use. No inviting people and no social media posting.', icon: User },
+  { value: 'workspace', label: 'Workspace', description: `Everything: up to ${WORKSPACE_PEOPLE} people and social media posting. ${WORKSPACE_PRICE} per person a month, free during early access.`, icon: Layers },
 ]
 
 export default function PlanSection() {
@@ -18,7 +19,7 @@ export default function PlanSection() {
     <div className="stagger grid max-w-[960px] grid-cols-1 gap-4">
       <SettingsCard
         title="Plan"
-        description="Switch any time. Your posts and connected accounts are kept while you're on Personal; they come back when you switch to Workspace."
+        description="Switch any time. On Free, people already on your boards stay, but you can't invite anyone new. Your posts and connected accounts are kept and come back when you switch to Workspace."
       >
         <div role="radiogroup" aria-label="Plan" className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {OPTIONS.map(({ value, label, description, icon: Icon }) => {
