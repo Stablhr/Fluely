@@ -882,8 +882,17 @@ describe('the file each platform is given', () => {
     expect(validateContent('facebook', content)).toEqual([]);
   });
 
+  it('refuses a video under the 75 KB LinkedIn needs, which it would accept and then never show', () => {
+    const video = {id: 'v', type: 'video' as const, name: 'a.mp4', storageUrl: `${cloud}/video/upload/v1/a.mp4`, size: 29_414, platformCompat: []};
+    const errors = (platform: 'linkedin' | 'facebook', size: number) =>
+      validateContent(platform, {text: 'x', hashtags: [], media: [{...video, size}]});
+    expect(errors('linkedin', 29_414)).toEqual(['LinkedIn videos must be at least 75 KB']);
+    expect(errors('linkedin', 75 * 1024)).toEqual([]);
+    expect(errors('facebook', 29_414)).toEqual([]);
+  });
+
   it('accepts one video or several photos on TikTok and LinkedIn, but not a mix', () => {
-    const photo = {id: 'p', type: 'image' as const, name: 'a.jpg', storageUrl: `${cloud}/image/upload/v1/a.jpg`, size: 1, platformCompat: []};
+    const photo = {id: 'p', type: 'image' as const, name: 'a.jpg', storageUrl: `${cloud}/image/upload/v1/a.jpg`, size: 100_000, platformCompat: []};
     const video = {...photo, id: 'v', type: 'video' as const, name: 'a.mp4', storageUrl: `${cloud}/video/upload/v1/a.mp4`};
     const check = (platform: 'tiktok' | 'linkedin', media: (typeof photo | typeof video)[]) =>
       validateContent(platform, {text: 'x', hashtags: [], media});

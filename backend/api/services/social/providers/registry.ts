@@ -57,12 +57,12 @@ const CAPTION_LIMITS: Record<SchedulablePlatform, number> = {
   linkedin: 3000
 };
 
-const VIDEO_LIMITS: Record<SchedulablePlatform, {minSeconds: number; maxSeconds: number; maxVideoMb: number}> = {
+const VIDEO_LIMITS: Record<SchedulablePlatform, {minSeconds: number; maxSeconds: number; minVideoKb?: number; maxVideoMb: number}> = {
   instagram: {minSeconds: 3, maxSeconds: 15 * 60, maxVideoMb: 300},
   facebook: {minSeconds: 1, maxSeconds: 20 * 60, maxVideoMb: 1024},
   tiktok: {minSeconds: 3, maxSeconds: 10 * 60, maxVideoMb: 4096},
   youtube: {minSeconds: 1, maxSeconds: 15 * 60, maxVideoMb: 4096},
-  linkedin: {minSeconds: 3, maxSeconds: 30 * 60, maxVideoMb: 500}
+  linkedin: {minSeconds: 3, maxSeconds: 30 * 60, minVideoKb: 75, maxVideoMb: 500}
 };
 
 /**
@@ -87,7 +87,7 @@ export function validateContent(
   }
 
   if (content.media.some(m => m.type === 'audio')) errors.push(`${label} does not accept audio files`);
-  const {minSeconds, maxSeconds, maxVideoMb} = VIDEO_LIMITS[platform];
+  const {minSeconds, maxSeconds, minVideoKb = 0, maxVideoMb} = VIDEO_LIMITS[platform];
   for (const video of videos) {
     const problem = videoFormatProblem(platform, video);
     if (problem) errors.push(`${label}: ${problem}`);
@@ -95,6 +95,7 @@ export function validateContent(
     if (video.duration && video.duration > maxSeconds) {
       errors.push(`${label} videos can be at most ${Math.floor(maxSeconds / 60)} minutes long`);
     }
+    if (video.size < minVideoKb * 1024) errors.push(`${label} videos must be at least ${minVideoKb} KB`);
     if (video.size > maxVideoMb * 1024 * 1024) errors.push(`${label} videos can be at most ${maxVideoMb} MB`);
   }
 
