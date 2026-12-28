@@ -184,11 +184,10 @@ export const boardCollaboratorService = {
     const rows = (await boardCollaboratorRepository.listForBoard(board._id)).filter(
       row => isOwner || row.status === 'accepted'
     );
-    const people = await Promise.all(
-      rows.map(row => userRepository.findById(row.userId.toString()))
-    );
-    const collaborators = rows.map((row, index) => {
-      const collaborator = serializeCollaborator(row, people[index]);
+    const people = await userRepository.findByIds(rows.map(row => row.userId));
+    const personById = new Map(people.map(person => [person._id.toString(), person]));
+    const collaborators = rows.map(row => {
+      const collaborator = serializeCollaborator(row, personById.get(row.userId.toString()) ?? null);
       return isOwner ? collaborator : {...collaborator, email: ''};
     });
     if (!isOwner) return collaborators;

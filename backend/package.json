@@ -12,7 +12,8 @@
     "migrate:media-to-cloudinary": "tsx scripts/migrate-media-to-cloudinary.ts",
     "migrate:card-positions": "tsx scripts/migrate-card-positions.ts",
     "lint": "eslint .",
-    "test": "jest"
+    "test": "jest",
+    "test:load": "tsx scripts/load-test.ts"
   },
   "keywords": [],
   "author": "",

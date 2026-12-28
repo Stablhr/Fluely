@@ -141,13 +141,12 @@ export const workspaceService = {
     assertMembership(membership?.role);
 
     const rows = await workspaceRepository.listMembers(id);
-    const users = await Promise.all(
-      rows.map(row => userRepository.findById(row.userId.toString()))
-    );
+    const users = await userRepository.findByIds(rows.map(row => row.userId));
+    const userById = new Map(users.map(user => [user._id.toString(), user]));
 
     return rows
-      .map((row, index) => {
-        const user = users[index];
+      .map(row => {
+        const user = userById.get(row.userId.toString());
         if (!user) return null;
         return {
           userId: row.userId.toString(),

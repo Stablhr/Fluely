@@ -55,14 +55,13 @@ async function list(board: BoardDocument, viewerId?: Types.ObjectId): Promise<Bo
   ]);
 
   const accepted = rows.filter(row => row.status === 'accepted');
-  const people = await Promise.all(
-    accepted.map(row => userRepository.findById(row.userId.toString()))
-  );
+  const people = await userRepository.findByIds(accepted.map(row => row.userId));
+  const personById = new Map(people.map(person => [person._id.toString(), person]));
 
   const members = [
     toMember(board.ownerId, owner, 'owner'),
-    ...accepted.map((row, index) =>
-      toMember(row.userId, people[index], row.role)
+    ...accepted.map(row =>
+      toMember(row.userId, personById.get(row.userId.toString()), row.role)
     )
   ];
   // Emails are for the owner; a public board is readable by every signed-in user.
