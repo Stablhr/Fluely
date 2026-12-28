@@ -3,6 +3,7 @@ import type {ReactNode} from 'react';
 import {BRAND} from '@/lib/brand';
 import Reveal from '@/components/landing/Reveal';
 import FeatureExplorer from '@/components/landing/FeatureExplorer';
+import ScrollScenes from '@/components/landing/ScrollScenes';
 import ScrollText from '@/components/landing/ScrollText';
 import Clouds from '@/components/landing/Clouds';
 import HeroField from '@/components/landing/HeroField';
@@ -90,13 +91,13 @@ function CardShot({src, title, className = ''}: {src: string; title: string; cla
 /** Real cards from the Q3 Product Launch board, scattered like they float. */
 function BoardCollage() {
   return (
-    <div className="relative grid grid-cols-2 gap-4 sm:gap-5">
-      <div className="space-y-4 sm:space-y-5">
+    <div data-scene="cards" className="relative grid grid-cols-2 gap-4 sm:gap-5">
+      <div data-scene="cards-left" className="space-y-4 sm:space-y-5">
         <CardShot src="/landing/parts/card-copy.webp" title="Landing page copy" />
         <CardShot src="/landing/parts/card-carousel.webp" title="Instagram carousel design" className="rotate-[-1.5deg]" />
         <CardShot src="/landing/parts/card-analytics.webp" title="Set up analytics, done" />
       </div>
-      <div className="space-y-4 pt-12 sm:space-y-5">
+      <div data-scene="cards-right" className="space-y-4 pt-12 sm:space-y-5">
         <CardShot src="/landing/parts/card-announce.webp" title="Write launch announcement" className="rotate-[1.5deg]" />
         <CardShot src="/landing/parts/card-teaser.webp" title="Teaser video edit" />
       </div>
@@ -107,8 +108,8 @@ function BoardCollage() {
 /** The real Edit post panel of a scheduled post. */
 function PostPanelShot() {
   return (
-    <div className="relative mx-auto w-full max-w-md">
-      <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-xl shadow-primary/15 ring-1 ring-black/[0.03]">
+    <div data-scene="post" className="relative mx-auto w-full max-w-md">
+      <div data-scene="post-panel" className="overflow-hidden rounded-2xl border border-border bg-card shadow-xl shadow-primary/15 ring-1 ring-black/[0.03]">
         {/* eslint-disable-next-line @next/next/no-img-element -- pre-sized WebP crop */}
         <img
           src="/landing/parts/post-panel.webp"
@@ -155,11 +156,12 @@ function PanelCta() {
 export default function HomePage() {
   return (
     <div className="min-h-screen bg-background text-foreground">
+      <ScrollScenes />
       {/* Hero: slides under the floating nav so its sky shows behind it. */}
-      <section className="relative -mt-[4.25rem] overflow-hidden px-6 pt-36 pb-10 text-center sm:pt-40">
+      <section data-scene="hero" className="relative -mt-[4.25rem] overflow-hidden px-6 pt-36 pb-10 text-center sm:pt-40">
         <div aria-hidden className="pointer-events-none absolute inset-0 bg-linear-to-b from-primary/15 via-primary/[0.06] to-background" />
         <HeroField />
-        <div className="stagger relative mx-auto max-w-4xl">
+        <div data-scene="hero-copy" className="stagger relative mx-auto max-w-4xl">
           <p className="mx-auto inline-flex items-center gap-2 rounded-full border border-border bg-card/80 py-1 pl-1 pr-3 text-xs font-medium text-foreground shadow-sm backdrop-blur">
             <span className="rounded-full bg-primary/10 px-2 py-0.5 text-primary-text">
               New
@@ -197,6 +199,7 @@ export default function HomePage() {
         {/* The real app, fading out at the bottom like it continues below the fold. */}
         <div className="animate-rise relative mx-auto mt-16 max-w-5xl" style={{animationDelay: '320ms'}}>
           <div
+            data-scene="hero-shot"
             className="rounded-2xl border border-border/80 bg-card/70 p-2 shadow-2xl shadow-primary/15 backdrop-blur"
             style={{maskImage: 'linear-gradient(to bottom, black 55%, transparent 98%)'}}
           >
@@ -302,8 +305,8 @@ export default function HomePage() {
       </section>
 
       {/* Explore: one screen at a time */}
-      <section id="screens" className="scroll-mt-24 px-4 py-20 sm:px-6">
-        <div className="relative mx-auto max-w-6xl overflow-hidden rounded-[28px] border border-border/60 bg-linear-to-b from-primary/[0.07] to-card px-6 py-14 sm:px-12">
+      <section id="screens" data-scene="screens" className="scroll-mt-24 px-4 py-20 sm:px-6">
+        <div data-scene="screens-panel" className="relative mx-auto max-w-6xl overflow-hidden rounded-[28px] border border-border/60 bg-linear-to-b from-primary/[0.07] to-card px-6 py-14 sm:px-12">
           <Clouds />
           <div className="relative">
             <div className="mx-auto mb-10 max-w-2xl text-center">

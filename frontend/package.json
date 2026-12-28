@@ -18,6 +18,7 @@
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "emoji-picker-react": "^4.22.2",
+    "gsap": "^3.15.1",
     "input-otp": "^1.4.2",
     "lucide-react": "^1.14.0",
     "next": "^16.3.2",
