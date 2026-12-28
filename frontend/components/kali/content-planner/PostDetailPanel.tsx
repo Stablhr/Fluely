@@ -21,7 +21,6 @@ import PostMediaField from '../social/PostMediaField'
 import PostPreview from '../social/PostPreview'
 import {
   ALL_PLATFORMS,
-  PLANNER_STAGES,
   formatMoment,
   MANUAL_POST_URL,
   platformColor,
@@ -31,12 +30,6 @@ import {
 } from './planner-model'
 import PostMomentBadge from './PostMomentBadge'
 
-/**
- * Stages a person sets while planning. "Scheduled" and "Posted" are not
- * choices here: Schedule post queues the post, and the publisher marks it
- * posted (or failed) when it really goes out.
- */
-const PLANNING_STAGES = PLANNER_STAGES.filter((s) => ['idea', 'draft', 'in_review'].includes(s.value))
 const isPlanning = (status: SocialPostStatus) => ['idea', 'draft', 'in_review'].includes(status)
 
 interface Draft {
@@ -440,31 +433,6 @@ export default function PostDetailPanel({
             aria-label="Post title"
             className="text-base font-semibold"
           />
-
-          <div>
-            <SectionLabel>Stage</SectionLabel>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {PLANNING_STAGES.map(({ value, label, dot }) => {
-                const active = draft.status === value
-                return (
-                  <button
-                    key={value}
-                    type="button"
-                    onClick={() => set('status', value)}
-                    aria-pressed={active}
-                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors duration-150 ${
-                      active
-                        ? 'bg-primary text-primary-foreground'
-                        : 'border border-border bg-surface text-text-secondary hover:bg-surface-alt'
-                    }`}
-                  >
-                    <span className={`h-1.5 w-1.5 rounded-full ${active ? 'bg-brand-ivory' : dot}`} />
-                    {label}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
 
           <div>
             <SectionLabel>Platforms</SectionLabel>
