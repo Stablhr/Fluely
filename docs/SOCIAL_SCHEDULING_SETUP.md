@@ -81,7 +81,7 @@ LINKEDIN_ORGANIZATIONS=false
 
 Limits: LinkedIn tokens last 60 days and cannot be refreshed for most apps, so people will
 be asked to reconnect about every two months. Text, image and video posts are supported
-(one video, or up to 20 images).
+(one video from 75 KB to 100 MB, or up to 20 images).
 
 ## 2. Facebook Pages and Instagram (one Meta app for both)
 
