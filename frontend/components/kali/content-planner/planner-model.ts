@@ -55,20 +55,6 @@ export function columnMeta(id: PostColumnId): PostColumn {
 /** Every selectable status, i.e. the three planning stages plus the two live ones. */
 export const SELECTABLE_STATUSES: SocialPostStatus[] = ['idea', 'draft', 'in_review', 'scheduled', 'posted']
 
-/**
- * The five stages as a plain `{ value, label, dot }` list, for pickers that want
- * a status rather than a column. Dot colours are the same brand tokens the
- * board uses for its column headers.
- */
-export const PLANNER_STAGES: { value: SocialPostStatus; label: string; dot: string }[] = [
-  { value: 'idea', label: 'Idea', dot: 'bg-ink-faint' },
-  { value: 'draft', label: 'Draft', dot: 'bg-info' },
-  { value: 'in_review', label: 'In Review', dot: 'bg-warning' },
-  { value: 'scheduled', label: 'Scheduled', dot: 'bg-primary' },
-  { value: 'posted', label: 'Posted', dot: 'bg-success' },
-]
-
-
 export const STATUS_LABELS: Record<SocialPostStatus, string> = {
   idea: 'Idea',
   draft: 'Draft',
