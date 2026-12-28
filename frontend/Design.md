@@ -130,7 +130,8 @@ One easing family and three durations, defined on `:root` in `kali.css`:
 `--ease-out` (a long deceleration, no overshoot), `--ease-in-out`, and `--dur-fast` 120ms /
 `--dur-base` 200ms / `--dur-slow` 420ms. Entrances move a few pixels and resolve from a slight blur;
 nothing bounces, and nothing idles except progress indicators, the hero glows and the landing hero's
-calendar field (three.js, `components/landing/calendarField.ts`).
+calendar field (three.js, `components/landing/calendarField.ts`). Motion tied to the scroll position on the
+landing page is GSAP ScrollTrigger (`components/landing/landingScenes.ts`, elements marked `data-scene`).
 
 | Utility | Use |
 |---------|-----|
