@@ -8,6 +8,7 @@ import {CardComment, CardCoverSize, CardDocument} from '../models/Card.model';
 import {canWrite} from './boardAccess.service';
 import {bumpBoardRevision} from './boardRevision';
 import {activityService} from './activity.service';
+import {activityLogRepository} from '../repositories/activityLog.repository';
 import {
   POSITION_GAP,
   positionAtEnd,
@@ -350,6 +351,9 @@ async function serializeCard(card: CardDocument, mediaDocs?: Awaited<ReturnType<
     archived: card.archived,
     done: card.done,
     doneAt: card.doneAt ?? null,
+    createdBy: card.createdBy?.toString() ?? null,
+    lastEditedBy: card.lastEditedBy?.toString() ?? null,
+    lastEditedAt: card.lastEditedAt ?? null,
     createdAt: card.createdAt,
     updatedAt: card.updatedAt,
     // Consistent image field across REST and realtime payloads.
@@ -440,8 +444,34 @@ function actionTypeForCardPatch(patch: Record<string, unknown>): ActivityActionT
   return 'card.updated';
 }
 
+/** Card fields whose change is not an edit of the card itself. */
+const NOT_AN_EDIT = ['comments', 'watching'];
+
+/** Who made and last edited cards that predate those fields, from the activity log. Changes only the copies in memory. */
+async function fillAuthorsFromLog(cards: CardDocument[]) {
+  const old = cards.filter(card => !card.createdBy);
+  if (old.length === 0) return;
+  const entries = await activityLogRepository.listCardEdits(old[0].boardId, old.map(card => card._id.toString()));
+  const byCard = new Map(old.map(card => [card._id.toString(), card]));
+  // Oldest first, so the last edit seen is the latest.
+  for (const entry of entries) {
+    const card = byCard.get(entry.targetId ?? '');
+    if (!card) continue;
+    if (entry.actionType === 'card.created') {
+      card.createdBy = entry.userId;
+      continue;
+    }
+    const fields = (entry.metadata?.fields as string[] | undefined) ?? [];
+    if (fields.length > 0 && fields.every(field => NOT_AN_EDIT.includes(field))) continue;
+    if (card.lastEditedAt && card.lastEditedAt > entry.createdAt) continue;
+    card.lastEditedBy = entry.userId;
+    card.lastEditedAt = entry.createdAt;
+  }
+}
+
 /** Many cards with one media query, instead of one per card. */
 async function serializeCards(cards: CardDocument[]) {
+  await fillAuthorsFromLog(cards);
   const mediaDocs = await mediaRepository.findByIds([...new Set(cards.flatMap(mediaIdsOf))]);
   return Promise.all(cards.map(card => serializeCard(card, mediaDocs)));
 }
@@ -502,7 +532,8 @@ export const cardService = {
           location: input.location ?? null,
           watching: input.watching ?? false,
           mediaIds: (input.mediaIds ?? []).map(id => new Types.ObjectId(id)),
-          comments: mergeComments(actor, board, [], input.comments ?? [])
+          comments: mergeComments(actor, board, [], input.comments ?? []),
+          createdBy: actor.actorId
         },
         session
       );
@@ -588,12 +619,17 @@ export const cardService = {
         patch.comments = mergeComments(actor, board, before.comments, input.comments);
       }
 
+      const fields = Object.keys(patch);
+      if (fields.some(field => !NOT_AN_EDIT.includes(field))) {
+        patch.lastEditedBy = actor.actorId;
+        patch.lastEditedAt = new Date();
+      }
       await cardRepository.update(cardId, board._id, patch, session);
       const updated = await requireCardForBoard(cardId, board._id, session);
 
       const actionType = actionTypeForCardPatch(patch);
       const metadata: Record<string, unknown> = {
-        fields: Object.keys(patch),
+        fields,
         title: updated.title
       };
       if (input.title !== undefined && input.title !== before.title) {
@@ -838,7 +874,7 @@ export const cardService = {
       await cardRepository.update(
         cardId,
         board._id,
-        {memberIds},
+        {memberIds, lastEditedBy: actor.actorId, lastEditedAt: new Date()},
         session
       );
       const updated = await requireCardForBoard(cardId, board._id, session);

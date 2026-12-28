@@ -211,17 +211,6 @@ export function useSocialPosts() {
     }
   }, [mutate])
 
-  const removeMedia = useCallback((postId: string, mediaId: string) => {
-    mutate((prev) =>
-      prev.map((p) =>
-        p.id === postId
-          ? { ...p, media: p.media.filter((m) => m.id !== mediaId), updatedAt: new Date().toISOString() }
-          : p
-      )
-    )
-    syncPost(postId)
-  }, [mutate, syncPost])
-
   const applyPost = useCallback((id: string, patch: Partial<SocialPost>, platform?: Platform, platformPatch?: Partial<SocialPostPlatform>) => {
     mutate((prev) =>
       prev.map((p) => {
@@ -365,7 +354,6 @@ export function useSocialPosts() {
     addPost,
     updatePost,
     deletePost,
-    removeMedia,
     jobs,
     refreshJobs,
     refreshPost,

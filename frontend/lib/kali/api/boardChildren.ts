@@ -73,6 +73,9 @@ export interface CardDto {
   archived: boolean;
   done: boolean;
   position?: number | null;
+  createdBy?: string | null;
+  lastEditedBy?: string | null;
+  lastEditedAt?: string | null;
   createdAt: string;
   updatedAt: string;
   imageUrl?: string | null;
@@ -272,6 +275,10 @@ export function toCard(dto: CardDto, existing?: Card): Card {
           }))
         : existing?.comments ?? [],
     activity: existing?.activity ?? [],
+    // A single-card answer leaves these empty for older cards; keep what the board load found.
+    createdBy: dto.createdBy ?? existing?.createdBy,
+    lastEditedBy: dto.lastEditedBy ?? existing?.lastEditedBy,
+    lastEditedAt: dto.lastEditedAt ?? existing?.lastEditedAt,
     createdAt: existing?.createdAt ?? dto.createdAt,
     updatedAt: existing?.updatedAt ?? dto.updatedAt,
   };

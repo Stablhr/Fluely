@@ -81,6 +81,10 @@ export const socialPostController = {
     res.status(200).json({post: await socialPostService.get(actorFromRequest(req), req.params.id)});
   }),
 
+  preview: wrap(async (req, res) => {
+    res.status(200).json({previews: await socialPostService.preview(actorFromRequest(req), req.body)});
+  }),
+
   create: wrap(async (req, res) => {
     res.status(201).json({post: await socialPostService.create(actorFromRequest(req), req.body)});
   }),

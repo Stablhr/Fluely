@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { useDialogFocus } from '../shared/Modal'
-import { X, Plus, Calendar, Tag, Sparkles, AlertTriangle, CheckCircle2, Clock, Loader2, Library, Link2 } from 'lucide-react'
+import { X, Plus, Calendar, Tag, Sparkles, AlertTriangle, CheckCircle2, Clock, Eye, Loader2, Library, Link2 } from 'lucide-react'
 import { useStore } from '@/lib/kali/store/useStore'
 import type { SocialPost, SocialPostPlatform, SocialMediaAttachment, Platform } from '@/lib/kali/store/schema'
 import { PLATFORM_COLORS, PLATFORM_DEFAULTS, PLATFORM_LIMITS } from '@/lib/kali/store/schema'
@@ -10,12 +10,12 @@ import Button from '../shared/Button'
 import { Input, Textarea } from '../shared/Input'
 import SectionLabel from '../shared/SectionLabel'
 import AIGenerateModal from './AIGenerateModal'
-import { deleteMedia, uploadMediaFile } from '@/lib/api/mediaApi'
-import { getFriendlyErrorMessage } from '@/lib/api/getFriendlyErrorMessage'
 import { COMMON_TIMEZONES, getBrowserTimezone } from '@/lib/kali/utils/timezones'
 import { useMediaLibrary } from '@/lib/kali/feature-hooks/useMediaLibrary'
 import MediaLibraryPanel from './MediaLibraryPanel'
 import PlatformIcon from './PlatformIcon'
+import PostMediaField from './PostMediaField'
+import PostPreview from './PostPreview'
 import LinkEmbed from '../shared/LinkEmbed'
 import LinkCard from '../shared/LinkCard'
 import { findFirstPreview, parseLinkLine } from '@/lib/kali/utils/embed'
@@ -116,7 +116,7 @@ export default function ComposeModal({ post, initialDate, initialTime, initialCa
   initialCardId?: string
   onClose: () => void
 }) {
-  const { addSocialPost, updateSocialPost, removeMediaFromPost } = useStore()
+  const { addSocialPost, updateSocialPost } = useStore()
   const dialogRef = useRef<HTMLDivElement>(null)
   // Escape is handled below (it asks before discarding edits).
   useDialogFocus(dialogRef, true)
@@ -139,7 +139,10 @@ export default function ComposeModal({ post, initialDate, initialTime, initialCa
   const [aiOpen, setAiOpen] = useState(false)
   const [scheduling, setScheduling] = useState<'idle' | 'scheduling' | 'done'>('idle')
   const [scheduleResult, setScheduleResult] = useState<{ ok: boolean; errors?: string[] } | null>(null)
-  const [showPreview, setShowPreview] = useState(false)
+  const [showResult, setShowResult] = useState(false)
+  /** Open preview: just looking, or the step before scheduling. */
+  const [previewing, setPreviewing] = useState<'look' | 'schedule' | null>(null)
+  const [uploading, setUploading] = useState(false)
   // The opt-in remembers which address it belongs to, so a different link
   // starts closed without an effect resetting state after the render.
   const [linkPreviewChoice, setLinkPreviewChoice] = useState<{
@@ -147,7 +150,6 @@ export default function ComposeModal({ post, initialDate, initialTime, initialCa
     shown: boolean
   }>({ href: null, shown: false })
   const [libOpen, setLibOpen] = useState(false)
-  const [uploadError, setUploadError] = useState<string | null>(null)
   const { addToLibrary } = useMediaLibrary()
 
   const isEditing = !!post
@@ -186,8 +188,9 @@ export default function ComposeModal({ post, initialDate, initialTime, initialCa
   }, [onClose])
 
   const handleKeyDown = useCallback((e: KeyboardEvent) => {
-    if (e.key === 'Escape') handleClose()
-  }, [handleClose])
+    // An open preview closes itself first.
+    if (e.key === 'Escape' && !previewing) handleClose()
+  }, [handleClose, previewing])
 
   useEffect(() => {
     window.addEventListener('keydown', handleKeyDown)
@@ -231,43 +234,6 @@ export default function ComposeModal({ post, initialDate, initialTime, initialCa
       }
       return next
     })
-  }
-
-  const handleMediaUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files
-    if (!files?.length) return
-    setUploadError(null)
-    const results = await Promise.all(
-      Array.from(files).map(async (file) => {
-        const mediaType: SocialMediaAttachment['type'] = file.type.startsWith('video/')
-          ? 'video'
-          : file.type.startsWith('audio/')
-            ? 'audio'
-            : 'image'
-        try {
-          const uploaded = await uploadMediaFile(file)
-          return {
-            id: uploaded.id,
-            type: mediaType,
-            name: file.name,
-            dataUrl: uploaded.url,
-            storageUrl: uploaded.url,
-            mediaId: uploaded.id,
-            mimeType: uploaded.mimeType,
-            size: uploaded.sizeBytes,
-            platformCompat: ALL_PLATFORMS,
-          } as SocialMediaAttachment
-        } catch (error) {
-          setUploadError(getFriendlyErrorMessage(error, `Could not upload "${file.name}".`))
-          return null
-        }
-      })
-    )
-    setMedia((prev) => [
-      ...prev,
-      ...results.filter((item): item is SocialMediaAttachment => item !== null),
-    ])
-    e.target.value = ''
   }
 
   const buildPostData = (status: 'draft' | 'scheduled') => {
@@ -314,14 +280,23 @@ export default function ComposeModal({ post, initialDate, initialTime, initialCa
     onClose()
   }
 
-  const handleSchedule = async () => {
-    if (!scheduledDate) {
-      setScheduleResult({ ok: false, errors: ['Please set a schedule date'] })
-      setShowPreview(true)
+  const handleSchedule = () => {
+    const problem = enabledPlatforms.size === 0
+      ? 'Enable at least one platform to schedule.'
+      : !scheduledDate ? 'Please set a schedule date' : null
+    if (problem) {
+      setScheduling('done')
+      setScheduleResult({ ok: false, errors: [problem] })
+      setShowResult(true)
       return
     }
+    setPreviewing('schedule')
+  }
+
+  const confirmSchedule = async () => {
+    setPreviewing(null)
     setScheduling('scheduling')
-    setShowPreview(true)
+    setShowResult(true)
     setScheduleResult(null)
 
     // Saving as "scheduled" already queues the post (useSocialPosts.queueFromSave); wait for
@@ -429,49 +404,13 @@ export default function ComposeModal({ post, initialDate, initialTime, initialCa
                 Library
               </button>
             </div>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {media.map((m) => (
-                <div key={m.id} className="group relative h-20 w-20 overflow-hidden rounded-lg border border-border">
-                  {m.type === 'image' ? (
-                    <img src={m.dataUrl} alt={m.name} className="h-full w-full object-cover" />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center bg-surface-alt text-[10px] text-text-muted">
-                      {m.type === 'video' ? '🎬' : '🎵'}
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMedia((prev) => prev.filter((item) => item.id !== m.id))
-                      if (post?.id) removeMediaFromPost(post.id, m.id)
-                      if (m.mediaId) void deleteMedia(m.mediaId).catch(() => undefined)
-                    }}
-                    aria-label={`Remove ${m.name}`}
-                    className="absolute right-0.5 top-0.5 rounded-full bg-danger p-0.5 text-white opacity-0 transition-opacity group-hover:opacity-100"
-                  >
-                    <X size={10} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => addToLibrary(m)}
-                    aria-label={`Save ${m.name} to library`}
-                    className="absolute bottom-0.5 right-0.5 rounded-full bg-black/50 p-0.5 text-white opacity-0 transition-opacity group-hover:opacity-100"
-                  >
-                    <Library size={10} />
-                  </button>
-                </div>
-              ))}
-              <label className="flex h-20 w-20 cursor-pointer items-center justify-center rounded-lg border-2 border-dashed border-border-strong bg-surface-alt transition-colors hover:border-primary">
-                <input type="file" accept="image/*,video/*,audio/*" multiple onChange={handleMediaUpload} className="hidden" aria-label="Upload media file" />
-                <Plus size={20} className="text-text-muted" />
-              </label>
-            </div>
-            {uploadError && (
-              <p className="animate-in mt-2 flex items-center gap-1.5 rounded-md bg-danger-subtle px-2.5 py-1.5 text-xs font-medium text-danger-text">
-                <AlertTriangle size={13} className="shrink-0" />
-                {uploadError}
-              </p>
-            )}
+            <PostMediaField
+              media={media}
+              onChange={setMedia}
+              uploading={uploading}
+              onUploadingChange={setUploading}
+              onSaveToLibrary={addToLibrary}
+            />
 
             {linkPreview && (
               <div className="mt-3">
@@ -601,11 +540,11 @@ export default function ComposeModal({ post, initialDate, initialTime, initialCa
             )}
           </div>
 
-          {/* Publishing Preview / Result */}
-          {(showPreview || scheduleResult) && (
+          {/* Scheduling result */}
+          {(showResult || scheduleResult) && (
             <div className="rounded-lg border border-border bg-surface-alt p-3">
               <div className="flex items-center justify-between">
-                <SectionLabel icon={<AlertTriangle size={12} />}>Publishing Preview</SectionLabel>
+                <SectionLabel icon={<AlertTriangle size={12} />}>Scheduling</SectionLabel>
                 {scheduling === 'done' && scheduleResult?.ok && (
                   <span className="inline-flex items-center gap-1 text-xs font-medium text-success-text">
                     <CheckCircle2 size={13} />
@@ -633,9 +572,6 @@ export default function ComposeModal({ post, initialDate, initialTime, initialCa
                 </div>
               )}
 
-              {enabledPlatforms.size === 0 && (
-                <p className="mt-2 text-xs text-text-muted">Enable at least one platform to schedule.</p>
-              )}
             </div>
           )}
 
@@ -655,11 +591,15 @@ export default function ComposeModal({ post, initialDate, initialTime, initialCa
         {/* Footer */}
         <div className="flex flex-col-reverse gap-2 border-t border-border px-4 py-3 sm:flex-row sm:items-center sm:justify-end">
           <Button variant="ghost" onClick={handleClose}>Cancel</Button>
-          <Button variant="secondary" onClick={handleSaveDraft}>Save Draft</Button>
+          <Button variant="secondary" onClick={() => setPreviewing('look')} disabled={uploading || enabledPlatforms.size === 0}>
+            <Eye size={14} />
+            Preview
+          </Button>
+          <Button variant="secondary" onClick={handleSaveDraft} disabled={uploading}>Save Draft</Button>
           <Button
             variant="primary"
             onClick={scheduleResult?.ok ? onClose : handleSchedule}
-            disabled={scheduling === 'scheduling'}
+            disabled={uploading || scheduling === 'scheduling'}
           >
             {scheduling === 'scheduling' ? (
               <><Loader2 size={14} className="animate-spin" />Scheduling…</>
@@ -672,6 +612,15 @@ export default function ComposeModal({ post, initialDate, initialTime, initialCa
         </div>
       </div>
       </div>
+
+      {previewing && (
+        <PostPreview
+          post={buildPostData('scheduled')}
+          when={scheduledDate ? `${scheduledDate} ${scheduledTime || '00:00'} (${timezone || 'UTC'})` : null}
+          onConfirm={previewing === 'schedule' ? () => void confirmSchedule() : undefined}
+          onClose={() => setPreviewing(null)}
+        />
+      )}
 
       {aiOpen && (
         <AIGenerateModal
@@ -688,12 +637,15 @@ export default function ComposeModal({ post, initialDate, initialTime, initialCa
               ...prev,
               {
                 id: `lib-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-                type: item.type as SocialMediaAttachment['type'],
+                type: item.type,
                 name: item.name,
                 dataUrl: item.dataUrl,
-                size: 0,
-                platformCompat: (item.platformCompat as Platform[]) ?? ALL_PLATFORMS,
-              } as SocialMediaAttachment,
+                storageUrl: item.dataUrl,
+                mediaId: item.mediaId,
+                mimeType: item.mimeType,
+                size: item.size,
+                platformCompat: item.platformCompat ?? ALL_PLATFORMS,
+              },
             ])
             setLibOpen(false)
           }}

@@ -212,6 +212,10 @@ export interface Card {
   files: FileAttachment[];
   comments: CommentItem[];
   activity: ActivityItem[];
+  /** Server ids of who made and last edited the card; absent on browser-only boards. */
+  createdBy?: string | null;
+  lastEditedBy?: string | null;
+  lastEditedAt?: string | null;
   createdAt: string;
   updatedAt: string;
 }

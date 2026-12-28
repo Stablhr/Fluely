@@ -275,14 +275,16 @@ export default function AccountConnectionPanel({ returnTo = 'planner' }: { retur
                     (see <code className="text-[11px]">docs/SOCIAL_SCHEDULING_SETUP.md</code>); after that, this
                     button opens {platform.label}&apos;s own sign-in.
                   </p>
-                  <button
-                    type="button"
-                    onClick={() => connect(platform, true)}
-                    disabled={busy !== null}
-                    className="font-semibold text-primary hover:underline disabled:opacity-50"
-                  >
-                    Use a demo account for now
-                  </button>
+                  {platform.mode !== 'live' && (
+                    <button
+                      type="button"
+                      onClick={() => connect(platform, true)}
+                      disabled={busy !== null}
+                      className="font-semibold text-primary hover:underline disabled:opacity-50"
+                    >
+                      Use a demo account for now
+                    </button>
+                  )}
                 </div>
               </div>
             )}

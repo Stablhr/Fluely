@@ -1,8 +1,7 @@
 'use client'
 
 import { Library, Trash2, X, Image as ImageIcon, Film, Music } from 'lucide-react'
-import { useMediaLibrary } from '@/lib/kali/feature-hooks/useMediaLibrary'
-import type { SocialMediaAttachment } from '@/lib/kali/store/schema'
+import { useMediaLibrary, type MediaLibraryItem } from '@/lib/kali/feature-hooks/useMediaLibrary'
 
 function TypeIcon({ type }: { type: string }) {
   if (type === 'video') return <Film size={13} className="text-text-muted" />
@@ -15,7 +14,7 @@ export default function MediaLibraryPanel({
   onUse,
 }: {
   onClose: () => void
-  onUse?: (item: { dataUrl: string; name: string; type: string; platformCompat: SocialMediaAttachment['platformCompat'] }) => void
+  onUse?: (item: MediaLibraryItem) => void
 }) {
   const { items, removeFromLibrary } = useMediaLibrary()
 
@@ -64,7 +63,7 @@ export default function MediaLibraryPanel({
                   {onUse && (
                     <button
                       type="button"
-                      onClick={() => onUse({ dataUrl: item.dataUrl, name: item.name, type: item.type, platformCompat: item.platformCompat })}
+                      onClick={() => onUse(item)}
                       className="absolute inset-x-0 bottom-0 bg-primary/90 py-1 text-[10px] font-semibold text-primary-foreground opacity-0 transition-opacity group-hover:opacity-100"
                     >
                       Use

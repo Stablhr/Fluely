@@ -9,6 +9,7 @@ type ActivityQuery = {
   page: number;
   limit: number;
   type?: string;
+  targetId?: string;
 };
 
 export const activityController = {
@@ -21,7 +22,8 @@ export const activityController = {
       const activity = await activityService.list(req.board._id as Types.ObjectId, {
         page: query.page,
         limit: query.limit,
-        actionType: query.type
+        actionType: query.type,
+        targetId: query.targetId
       });
       res.status(200).json({activity, page: query.page, limit: query.limit});
     } catch (error) {

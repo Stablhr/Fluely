@@ -22,12 +22,16 @@ import {publishDueJobs, runPublishingJob} from '../api/services/social/publisher
 import {nextOccurrenceDate} from '../api/services/social/posts.service';
 import {NotificationModel} from '../api/models/Notification.model';
 import * as qstash from '../api/services/social/qstash';
-import {http} from '../api/services/social/providers/http';
+import {downloadMedia, http} from '../api/services/social/providers/http';
+import {mediaForPlatform, mediaProblems} from '../api/services/social/media';
+import {validateContent} from '../api/services/social/providers/registry';
+import {SchedulablePlatform} from '../api/constants/social';
+import {PostMedia} from '../api/models/SocialPost.model';
 import {composeText} from '../api/services/social/publisher.service';
 import {webhookUrl} from '../api/services/social/qstash';
 import {zonedToUtc} from '../api/services/social/time';
-import {linkedinApiVersion, toLittleText} from '../api/services/social/providers/linkedin';
-import {accountsFromPages, asInstagramImageUrl, instagramApiBase} from '../api/services/social/providers/meta';
+import {linkedinApiVersion, linkedinProvider, toLittleText} from '../api/services/social/providers/linkedin';
+import {accountsFromPages, instagramApiBase, publishToInstagram} from '../api/services/social/providers/meta';
 import {explainTikTokError, pickTikTokPrivacy, tiktokProvider} from '../api/services/social/providers/tiktok';
 import {ProviderError} from '../api/services/social/providers/types';
 import {socialAccountService} from '../api/services/social/accounts.service';
@@ -120,6 +124,12 @@ const image = {
   size: 1000,
   platformCompat: ['instagram', 'linkedin']
 };
+
+/** The address one platform is given for a file. */
+function sentUrl(platform: SchedulablePlatform, media: Partial<PostMedia>): string {
+  const [sent] = mediaForPlatform(platform, [{id: 'x', type: 'image', name: 'x', size: 1000, platformCompat: [], ...media}]);
+  return sent.storageUrl as string;
+}
 
 function draft(id: string, platforms: string[], media: object[] = []) {
   return {
@@ -784,11 +794,11 @@ describe('Instagram Login (accounts not linked to Facebook)', () => {
   });
 
   it('asks Cloudinary for JPEG, the only image format Instagram accepts', () => {
-    const base = 'https://res.cloudinary.com/demo/image/upload/v1/fluely/photo';
-    expect(asInstagramImageUrl(`${base}.png`)).toBe(`${base}.jpg`);
-    expect(asInstagramImageUrl(`${base}.webp?x=1`)).toBe(`${base}.jpg?x=1`);
-    expect(asInstagramImageUrl(`${base}.jpg`)).toBe(`${base}.jpg`);
-    expect(asInstagramImageUrl('https://example.com/a.png')).toBe('https://example.com/a.png');
+    const base = 'https://res.cloudinary.com/demo/image/upload/';
+    const url = sentUrl('instagram', {storageUrl: `${base}v1/fluely/photo.png`});
+    expect(url.startsWith(base)).toBe(true);
+    expect(url.endsWith('/v1/fluely/photo.jpg')).toBe(true);
+    expect(sentUrl('instagram', {storageUrl: 'https://example.com/a.png'})).toBe('https://example.com/a.png');
   });
 
   it('renews an Instagram token a week before it expires, without a post needing it', async () => {
@@ -844,6 +854,199 @@ describe('TikTok https redirect', () => {
     expect(callbackBounceUrl('fluely.example.app', path, true)).toBeNull();
     expect(callbackBounceUrl(home, path, false)).toBeNull();
     expect(callbackBounceUrl('other.example.com', path, false)).toBeNull();
+  });
+});
+
+describe('the file each platform is given', () => {
+  const cloud = 'https://res.cloudinary.com/demo';
+
+  it('sends a file the platform takes as it is, untouched', () => {
+    const jpg = `${cloud}/image/upload/v1/a.jpg`;
+    const mp4 = `${cloud}/video/upload/v1/a.mp4`;
+    expect(sentUrl('facebook', {storageUrl: jpg})).toBe(jpg);
+    expect(sentUrl('linkedin', {storageUrl: jpg})).toBe(jpg);
+    for (const platform of ['facebook', 'instagram', 'tiktok', 'linkedin', 'youtube'] as const) {
+      expect(sentUrl(platform, {type: 'video', storageUrl: mp4, size: 90e6})).toBe(mp4);
+    }
+  });
+
+  it('converts what a platform would refuse', () => {
+    expect(sentUrl('facebook', {storageUrl: `${cloud}/image/upload/v1/a.webp`})).toMatch(/v1\/a\.jpg$/);
+    expect(sentUrl('linkedin', {type: 'video', storageUrl: `${cloud}/video/upload/v1/a.mov`})).toMatch(/v1\/a\.mp4$/);
+  });
+
+  it('refuses a video too big to convert when scheduling, not at its time', () => {
+    const video = {id: 'v', type: 'video' as const, name: 'a.mov', storageUrl: `${cloud}/video/upload/v1/a.mov`, size: 50e6, platformCompat: []};
+    const content = {text: 'x', hashtags: [], media: [video]};
+    expect(validateContent('linkedin', content).join()).toMatch(/has to be an MP4/);
+    expect(validateContent('facebook', content)).toEqual([]);
+  });
+
+  it('accepts one video or several photos on TikTok and LinkedIn, but not a mix', () => {
+    const photo = {id: 'p', type: 'image' as const, name: 'a.jpg', storageUrl: `${cloud}/image/upload/v1/a.jpg`, size: 1, platformCompat: []};
+    const video = {...photo, id: 'v', type: 'video' as const, name: 'a.mp4', storageUrl: `${cloud}/video/upload/v1/a.mp4`};
+    const check = (platform: 'tiktok' | 'linkedin', media: (typeof photo | typeof video)[]) =>
+      validateContent(platform, {text: 'x', hashtags: [], media});
+    for (const platform of ['tiktok', 'linkedin'] as const) {
+      expect(check(platform, [video])).toEqual([]);
+      expect(check(platform, [photo, photo])).toEqual([]);
+      expect(check(platform, [photo, video]).join()).toMatch(/not both/);
+    }
+  });
+
+  it('stops a post whose file is gone', async () => {
+    const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue(new Response(null, {status: 404}));
+    try {
+      const media = [{id: 'p', type: 'image' as const, name: 'a.jpg', storageUrl: `${cloud}/image/upload/v1/a.jpg`, size: 1, platformCompat: []}];
+      expect((await mediaProblems('facebook', media)).join()).toMatch(/missing or damaged/);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('refuses a download that was cut short', async () => {
+    const fetchSpy = jest
+      .spyOn(global, 'fetch')
+      .mockResolvedValue(new Response(new Uint8Array(10), {status: 200, headers: {'content-length': '20'}}));
+    try {
+      await expect(downloadMedia(`${cloud}/video/upload/v1/a.mp4`, 'LinkedIn')).rejects.toMatchObject({code: 'MEDIA_INCOMPLETE'});
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+});
+
+describe('posting a carousel or a video', () => {
+  const reply = (body: object, headers: Record<string, string> = {}) =>
+    new Response(JSON.stringify(body), {status: 200, headers});
+  const item = (id: string, type: 'image' | 'video') => ({
+    id, type, name: id, storageUrl: `https://res.cloudinary.com/demo/${type}/upload/${id}`, size: 10, platformCompat: []
+  });
+  const publishInput = (media: ReturnType<typeof item>[]) => ({
+    account: {platformAccountId: 'acc', accountType: 'business', accessToken: 'tok'},
+    content: {title: 'T', text: 'Caption', hashtags: [], visibility: 'public' as const, media}
+  });
+
+  it('uploads a LinkedIn video in the parts it asks for, then posts it', async () => {
+    const parts: number[] = [];
+    let post: {content?: {media?: {id: string}}} = {};
+    let finalized = '';
+    const fetchSpy = jest.spyOn(global, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes('cloudinary')) return new Response(new Uint8Array(10), {status: 200});
+      if (url.includes('initializeUpload')) {
+        return reply({value: {video: 'urn:li:video:1', uploadToken: '', uploadInstructions: [
+          {uploadUrl: 'https://up.test/1', firstByte: 0, lastByte: 5},
+          {uploadUrl: 'https://up.test/2', firstByte: 6, lastByte: 9}
+        ]}});
+      }
+      if (url.includes('up.test')) {
+        parts.push((init?.body as Uint8Array).length);
+        return new Response(null, {status: 200, headers: {etag: `"e${parts.length}"`}});
+      }
+      if (url.includes('finalizeUpload')) {
+        finalized = String(init?.body);
+        return new Response(null, {status: 200});
+      }
+      if (url.includes('/rest/videos/')) return reply({status: 'AVAILABLE'});
+      if (url.includes('/rest/posts')) {
+        post = JSON.parse(String(init?.body));
+        return new Response(null, {status: 201, headers: {'x-restli-id': 'urn:li:share:9'}});
+      }
+      throw new Error(`unexpected ${url}`);
+    });
+    try {
+      const result = await linkedinProvider.publish(publishInput([item('a.mp4', 'video')]));
+      expect(parts).toEqual([6, 4]);
+      expect(JSON.parse(finalized).finalizeUploadRequest.uploadedPartIds).toEqual(['e1', 'e2']);
+      expect(post.content?.media?.id).toBe('urn:li:video:1');
+      expect(result.externalPostId).toBe('urn:li:share:9');
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('keeps the slides of an Instagram carousel in order', async () => {
+    let children = '';
+    const fetchSpy = jest.spyOn(global, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      const body = new URLSearchParams(String(init?.body ?? ''));
+      if (url.includes('media_publish')) return reply({id: 'post'});
+      if (url.endsWith('/media')) {
+        if (body.get('media_type') === 'CAROUSEL') {
+          children = body.get('children') ?? '';
+          return reply({id: 'carousel'});
+        }
+        // The first slide answers last.
+        const file = (body.get('image_url') ?? body.get('video_url') ?? '').split('/').pop() ?? '';
+        await new Promise(resolve => setTimeout(resolve, file === 'a.jpg' ? 30 : 0));
+        return reply({id: file});
+      }
+      return reply({status_code: 'FINISHED', permalink: 'https://instagram.test/p/1'});
+    });
+    try {
+      await publishToInstagram(publishInput([item('a.jpg', 'image'), item('b.mp4', 'video'), item('c.jpg', 'image')]));
+      expect(children).toBe('a.jpg,b.mp4,c.jpg');
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('gives TikTok its photos from our own domain, in order', async () => {
+    let source: {photo_images?: string[]; source?: string} = {};
+    const fetchSpy = jest.spyOn(global, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes('creator_info')) return reply({data: {privacy_level_options: ['SELF_ONLY']}, error: {code: 'ok'}});
+      if (url.includes('/content/init/')) {
+        source = JSON.parse(String(init?.body)).source_info;
+        return reply({data: {publish_id: 'p1'}, error: {code: 'ok'}});
+      }
+      if (url.includes('status/fetch')) return reply({data: {status: 'PUBLISH_COMPLETE'}, error: {code: 'ok'}});
+      throw new Error(`unexpected ${url}`);
+    });
+    try {
+      await tiktokProvider.publish(publishInput([item('a.jpg', 'image'), item('b.jpg', 'image')]));
+      expect(source.source).toBe('PULL_FROM_URL');
+      expect(source.photo_images?.map(u => u.replace(/^.*\/social-media/, ''))).toEqual(['/image/upload/a.jpg', '/image/upload/b.jpg']);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+});
+
+describe('preview before scheduling', () => {
+  it('shows the final text, the account and what would stop the post, without saving anything', async () => {
+    const owner = await member();
+    const api = as(owner.userId);
+    await api.post('/api/social-accounts/connect/facebook', {demo: true});
+    const fetchSpy = jest.spyOn(global, 'fetch').mockResolvedValue(new Response(null, {status: 200}));
+    try {
+      const {title, caption, platforms, media} = draft('p', ['facebook', 'tiktok'], [image]);
+      const res = await api.post('/api/social-posts/preview', {title, caption, platforms, media});
+      expect(res.status).toBe(200);
+      const [facebook, tiktok] = res.body.previews;
+      expect(facebook).toMatchObject({platform: 'facebook', text: 'We launched', simulated: true, errors: []});
+      expect(facebook.media).toEqual([{type: 'image', url: image.storageUrl, name: 'photo.jpg'}]);
+      expect(tiktok.errors.join()).toMatch(/Connect a TikTok account/);
+      expect(await SocialPostModel.countDocuments()).toBe(0);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it('refuses demo accounts once a platform is live', async () => {
+    const owner = await member();
+    const api = as(owner.userId);
+    await api.post('/api/social-accounts/connect/facebook', {demo: true});
+    (env as Record<string, unknown>).FACEBOOK_MODE = 'live';
+    try {
+      const {title, caption, platforms, media} = draft('p', ['facebook']);
+      const res = await api.post('/api/social-posts/preview', {title, caption, platforms, media});
+      expect(res.body.previews[0].errors.join()).toMatch(/this one is a demo/);
+      expect((await api.post('/api/social-accounts/connect/facebook', {demo: true})).status).toBe(400);
+    } finally {
+      (env as Record<string, unknown>).FACEBOOK_MODE = undefined;
+    }
   });
 });
 

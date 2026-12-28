@@ -1,17 +1,15 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { X, Plus, Trash2, Link2, ImageIcon, ExternalLink, CalendarClock, Copy, CheckCircle2 } from 'lucide-react'
+import { X, Trash2, Link2, ExternalLink, CalendarClock, Copy, CheckCircle2, Eye } from 'lucide-react'
 import { useStore } from '@/lib/kali/store/useStore'
 import type {
-  MediaType,
   Platform,
   SocialMediaAttachment,
   SocialPost,
   SocialPostPlatform,
   SocialPostStatus,
 } from '@/lib/kali/store/schema'
-import { deleteMedia, uploadMediaFile } from '@/lib/api/mediaApi'
 import { getFriendlyErrorMessage } from '@/lib/api/getFriendlyErrorMessage'
 import { isReminderAccount, socialAccountsApi, type SocialAccount } from '@/lib/kali/api/social-accounts'
 import { socialPostsApi } from '@/lib/kali/api/social-posts'
@@ -19,6 +17,8 @@ import Button from '../shared/Button'
 import { Input, Textarea } from '../shared/Input'
 import SectionLabel from '../shared/SectionLabel'
 import PlatformIcon from '../social/PlatformIcon'
+import PostMediaField from '../social/PostMediaField'
+import PostPreview from '../social/PostPreview'
 import {
   ALL_PLATFORMS,
   PLANNER_STAGES,
@@ -61,12 +61,6 @@ export interface PostDetailPanelProps {
   defaultDate?: string
   defaultTime?: string
   onClose: () => void
-}
-
-function mediaTypeFor(file: File): MediaType {
-  if (file.type.startsWith('video/')) return 'video'
-  if (file.type.startsWith('audio/')) return 'audio'
-  return 'image'
 }
 
 function draftFromPost(post: SocialPost): Draft {
@@ -208,7 +202,8 @@ export default function PostDetailPanel({
     }
   }
   const [uploading, setUploading] = useState(false)
-  const [uploadError, setUploadError] = useState<string | null>(null)
+  /** Open preview: just looking, or the step before scheduling. */
+  const [previewing, setPreviewing] = useState<'look' | 'schedule' | null>(null)
   const titleRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
@@ -217,11 +212,12 @@ export default function PostDetailPanel({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      // An open preview closes itself first.
+      if (e.key === 'Escape' && !previewing) onClose()
     }
     document.addEventListener('keydown', onKey)
     return () => document.removeEventListener('keydown', onKey)
-  }, [onClose])
+  }, [onClose, previewing])
 
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => {
     setScheduleError(null)
@@ -237,41 +233,6 @@ export default function PostDetailPanel({
         ? d.platforms.filter((p) => p !== platform)
         : [...d.platforms, platform],
     }))
-
-  const handleUpload = async (files: FileList | null) => {
-    if (!files?.length) return
-    setUploading(true)
-    setUploadError(null)
-    try {
-      const results = await Promise.all(
-        Array.from(files).map(async (file): Promise<SocialMediaAttachment | null> => {
-          try {
-            const uploaded = await uploadMediaFile(file)
-            return {
-              id: uploaded.id,
-              type: mediaTypeFor(file),
-              name: file.name,
-              dataUrl: uploaded.url,
-              storageUrl: uploaded.url,
-              mediaId: uploaded.id,
-              mimeType: uploaded.mimeType,
-              size: uploaded.sizeBytes,
-              platformCompat: ALL_PLATFORMS,
-            }
-          } catch (error) {
-            setUploadError(getFriendlyErrorMessage(error, `Could not upload "${file.name}".`))
-            return null
-          }
-        }),
-      )
-      setDraft((d) => ({
-        ...d,
-        media: [...d.media, ...results.filter((m): m is SocialMediaAttachment => m !== null)],
-      }))
-    } finally {
-      setUploading(false)
-    }
-  }
 
   const moment = existing ? postMoment(existing) : null
   const alreadyOut = moment?.kind === 'posted' || moment?.kind === 'partial' || moment?.kind === 'publishing'
@@ -319,8 +280,8 @@ export default function PostDetailPanel({
   const handleSaveChanges = () => save()
 
   /**
-   * Queues the post for its date and time. The server checks each platform
-   * (connected account, content rules) and the planner shows the outcome.
+   * Checks the date and shows the preview; confirming there queues the post.
+   * The server checks each platform (connected account, content rules).
    */
   const handleSchedule = () => {
     if (draft.platforms.length === 0) return setScheduleError('Pick at least one platform.')
@@ -339,7 +300,7 @@ export default function PostDetailPanel({
       return setScheduleError('That time has passed. Pick a time in the future.')
     }
     setScheduleError(null)
-    save('scheduled')
+    setPreviewing('schedule')
   }
 
   const handleDelete = () => {
@@ -620,55 +581,22 @@ export default function PostDetailPanel({
 
           <div>
             <SectionLabel>Media</SectionLabel>
-            {draft.media.length > 0 && (
-              <div className="mt-2 grid grid-cols-3 gap-2">
-                {draft.media.map((item) => (
-                  <div
-                    key={item.id}
-                    className="group relative aspect-square overflow-hidden rounded-md border border-border bg-surface-alt"
-                  >
-                    {item.type === 'image' ? (
-                      <img src={item.dataUrl} alt={item.name} className="h-full w-full object-cover" loading="lazy" />
-                    ) : (
-                      <span className="flex h-full w-full items-center justify-center text-text-muted">
-                        <ImageIcon size={18} />
-                      </span>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        set('media', draft.media.filter((m) => m.id !== item.id))
-                        if (item.mediaId) void deleteMedia(item.mediaId).catch(() => undefined)
-                      }}
-                      aria-label={`Remove ${item.name}`}
-                      className="absolute right-1 top-1 rounded bg-black/70 p-0.5 text-brand-ivory opacity-0 transition-opacity duration-150 group-hover:opacity-100 focus-visible:opacity-100"
-                    >
-                      <X size={11} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )}
-            <label className="mt-2 flex cursor-pointer items-center justify-center gap-1.5 rounded-md border border-dashed border-border-strong py-2.5 text-[12px] font-medium text-text-secondary transition-colors duration-150 hover:bg-surface-alt hover:text-text-primary">
-              {uploading ? 'Uploading…' : <Plus size={14} />}
-              {uploading ? 'Uploading…' : 'Add media'}
-              <input
-                type="file"
-                accept="image/*,video/*,audio/*"
-                multiple
-                className="hidden"
-                aria-label="Upload media file"
-                onChange={(e) => {
-                  void handleUpload(e.target.files)
-                  e.target.value = ''
-                }}
-              />
-            </label>
-            {uploadError && (
-              <p className="mt-2 rounded-md bg-danger-subtle px-2.5 py-1.5 text-[12px] font-medium text-danger-text">
-                {uploadError}
-              </p>
-            )}
+            <PostMediaField
+              media={draft.media}
+              onChange={(update) => setDraft((d) => ({ ...d, media: update(d.media) }))}
+              uploading={uploading}
+              onUploadingChange={setUploading}
+            />
+            <Button
+              variant="secondary"
+              size="sm"
+              className="mt-3 w-full"
+              onClick={() => setPreviewing('look')}
+              disabled={uploading || draft.platforms.length === 0}
+            >
+              <Eye size={13} />
+              Preview post
+            </Button>
           </div>
 
           <div>
@@ -720,7 +648,7 @@ export default function PostDetailPanel({
             {scheduleError}
           </p>
         )}
-        <footer className="flex shrink-0 items-center gap-2 border-t border-border px-4 py-3">
+        <footer className="flex shrink-0 flex-wrap items-center gap-2 border-t border-border px-4 py-3">
           {!isCreate &&
             (confirmDelete ? (
               <Button variant="danger" size="sm" onClick={handleDelete}>
@@ -734,20 +662,20 @@ export default function PostDetailPanel({
               </Button>
             ))}
 
-          <div className="ml-auto flex items-center gap-2">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
             <Button variant="ghost" size="sm" onClick={onClose}>
               Cancel
             </Button>
             {alreadyOut ? (
-              <Button variant="primary" size="sm" onClick={handleSaveChanges}>
+              <Button variant="primary" size="sm" onClick={handleSaveChanges} disabled={uploading}>
                 Save changes
               </Button>
             ) : (
               <>
-                <Button variant="secondary" size="sm" onClick={handleSaveDraft} disabled={draft.platforms.length === 0}>
+                <Button variant="secondary" size="sm" onClick={handleSaveDraft} disabled={uploading || draft.platforms.length === 0}>
                   {isScheduled ? 'Unschedule' : 'Save draft'}
                 </Button>
-                <Button variant="primary" size="sm" onClick={handleSchedule}>
+                <Button variant="primary" size="sm" onClick={handleSchedule} disabled={uploading}>
                   <CalendarClock size={13} />
                   {isScheduled ? 'Update schedule' : 'Schedule post'}
                 </Button>
@@ -756,6 +684,16 @@ export default function PostDetailPanel({
           </div>
         </footer>
       </aside>
+
+      {previewing && (
+        <PostPreview
+          post={buildShared()}
+          when={draft.date && draft.time ? formatMoment(new Date(`${draft.date}T${draft.time}`)) : null}
+          confirmLabel={isScheduled ? 'Update schedule' : 'Schedule post'}
+          onConfirm={previewing === 'schedule' ? () => save('scheduled') : undefined}
+          onClose={() => setPreviewing(null)}
+        />
+      )}
     </div>
   )
 }

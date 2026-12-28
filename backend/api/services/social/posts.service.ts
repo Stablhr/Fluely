@@ -9,11 +9,12 @@ import {
 } from '../../constants/social';
 import {PublishingJobDocument, PublishingJobModel} from '../../models/PublishingJob.model';
 import {SocialAccountModel} from '../../models/SocialAccount.model';
-import {PlatformTarget, SocialPostDocument, SocialPostModel} from '../../models/SocialPost.model';
+import {PlatformTarget, PostMedia, SocialPostDocument, SocialPostModel} from '../../models/SocialPost.model';
 import {Actor} from '../../utils/actor';
 import {createSecureToken} from '../../utils/crypto';
 import {ApiError} from '../../utils/error';
 import {platformMode, validateContent} from './providers/registry';
+import {mediaForPlatform, mediaProblems} from './media';
 import {aggregateStatus, contentFor, refreshPostStatus} from './publisher.service';
 import {cancelPublish, enqueuePublish} from './qstash';
 import {zonedToUtc} from './time';
@@ -189,6 +190,27 @@ async function createJob(
   return job;
 }
 
+/** What would stop this post from going out on one platform; used by the preview and when scheduling. */
+async function checkTarget(
+  workspaceId: Types.ObjectId,
+  post: Pick<SocialPostDocument, 'title' | 'caption' | 'media'>,
+  target: PlatformTarget
+) {
+  const errors: string[] = [];
+  const label = PLATFORM_LABELS[target.platform];
+  const mode = platformMode(target.platform);
+  if (mode === 'disabled') errors.push(`${label} is turned off`);
+  const account = await resolveAccount(workspaceId, target);
+  if (!account) errors.push(`Connect ${/^[AEIOU]/i.test(label) ? 'an' : 'a'} ${label} account first`);
+  else if (account.status !== 'active') errors.push(`Reconnect ${account.accountName} (${label})`);
+  else if (account.demo && mode === 'live') errors.push(`Connect a real ${label} account: this one is a demo`);
+  const content = contentFor(post, target);
+  if (account?.accountType !== REMINDER_ACCOUNT_TYPE) {
+    errors.push(...validateContent(target.platform, content), ...(await mediaProblems(target.platform, content.media)));
+  }
+  return {account, content, errors};
+}
+
 type ScheduleInput = {
   scheduledDate: string;
   scheduledTime?: string;
@@ -221,15 +243,7 @@ async function scheduleInWorkspace(workspaceId: Types.ObjectId, post: SocialPost
       targets.push(target);
       continue;
     }
-    const errors: string[] = [];
-    const label = PLATFORM_LABELS[target.platform];
-    if (platformMode(target.platform) === 'disabled') errors.push(`${label} is turned off`);
-    const account = await resolveAccount(workspaceId, target);
-    if (!account) errors.push(`Connect ${/^[AEIOU]/i.test(label) ? 'an' : 'a'} ${label} account first`);
-    else if (account.status !== 'active') errors.push(`Reconnect ${account.accountName} (${label})`);
-    if (account?.accountType !== REMINDER_ACCOUNT_TYPE) {
-      errors.push(...validateContent(target.platform, contentFor(post, target)));
-    }
+    const {account, errors} = await checkTarget(workspaceId, post, target);
 
     validation.push({platform: target.platform, valid: errors.length === 0, errors});
     if (errors.length || !account) {
@@ -402,6 +416,29 @@ export const socialPostService = {
   async get(actor: Actor, id: string) {
     const {workspaceId} = await socialWorkspace(actor);
     return serializePost(await findPost(workspaceId, id));
+  },
+
+  /** How an unsaved post will look on each platform: the exact text and files, and what would stop it. */
+  async preview(actor: Actor, input: {title: string; caption: string; media: PostMedia[]; platforms: PlatformTarget[]}) {
+    const {workspaceId} = await socialWorkspace(actor);
+    return Promise.all(
+      input.platforms
+        .filter(target => target.enabled)
+        .map(async target => {
+          const {account, content, errors} = await checkTarget(workspaceId, input, target);
+          const reminder = account?.accountType === REMINDER_ACCOUNT_TYPE;
+          return {
+            platform: target.platform,
+            accountName: account?.accountName,
+            profileImageUrl: account?.profileImageUrl,
+            reminder,
+            simulated: !reminder && platformMode(target.platform) === 'dryrun',
+            text: content.text,
+            media: mediaForPlatform(target.platform, content.media).map(m => ({type: m.type, url: m.storageUrl, name: m.name})),
+            errors
+          };
+        })
+    );
   },
 
   async create(actor: Actor, input: PostInput & {id: string}) {

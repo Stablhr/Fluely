@@ -54,6 +54,10 @@ jest.mock('../api/repositories/notification.repository', () => ({
   notificationRepository: {deleteMentionsForCard: jest.fn()}
 }));
 
+jest.mock('../api/repositories/activityLog.repository', () => ({
+  activityLogRepository: {listCardEdits: async () => []}
+}));
+
 jest.mock('../api/services/activity.service', () => ({
   activityService: {
     // The implementation is re-installed in `beforeEach` — `resetAllMocks`
@@ -386,7 +390,12 @@ describe('child writes share the board revision', () => {
 
     // Not conditional on revision 4, so the edit is not refused.
     expect(mockedBoards.bumpRevision).toHaveBeenCalledWith({_id: BOARD}, undefined);
-    expect(mockedCards.update).toHaveBeenCalledWith(CARD.toString(), BOARD, {title: 'New'}, undefined);
+    expect(mockedCards.update).toHaveBeenCalledWith(
+      CARD.toString(),
+      BOARD,
+      {title: 'New', lastEditedBy: ACTOR.actorId, lastEditedAt: expect.any(Date)},
+      undefined
+    );
   });
 
   it('still checks the revision for a move that rewrites the whole order', async () => {

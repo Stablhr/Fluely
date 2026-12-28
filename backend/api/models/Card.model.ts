@@ -76,6 +76,10 @@ export interface CardDocument extends mongoose.Document {
   done: boolean;
   /** When the card was marked done; drives the automatic cleanup. */
   doneAt: Date | null;
+  /** Unset on cards older than these fields; read from the activity log instead. */
+  createdBy?: Types.ObjectId;
+  lastEditedBy?: Types.ObjectId;
+  lastEditedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -112,7 +116,10 @@ const CardSchema = new Schema<CardDocument>(
     },
     archived: {type: Boolean, default: false},
     done: {type: Boolean, default: false},
-    doneAt: {type: Date, default: null}
+    doneAt: {type: Date, default: null},
+    createdBy: {type: Schema.Types.ObjectId, ref: 'User'},
+    lastEditedBy: {type: Schema.Types.ObjectId, ref: 'User'},
+    lastEditedAt: {type: Date}
   },
   {timestamps: true}
 );

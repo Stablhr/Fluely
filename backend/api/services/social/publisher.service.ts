@@ -10,6 +10,7 @@ import {notificationService} from '../notification.service';
 import {socialAccountService} from './accounts.service';
 import {getProvider, platformMode, validateContent} from './providers/registry';
 import {ProviderError, PublishContent, PublishResult} from './providers/types';
+import {mediaForPlatform, mediaProblems} from './media';
 import {enqueuePublish} from './qstash';
 
 /**
@@ -57,7 +58,10 @@ export function composeText(caption: string, hashtags: string[]): string {
   return [caption.trim(), suffix].filter(Boolean).join('\n\n');
 }
 
-export function contentFor(post: SocialPostDocument, target: PlatformTarget): PublishContent {
+export function contentFor(
+  post: Pick<SocialPostDocument, 'title' | 'caption' | 'media'>,
+  target: PlatformTarget
+): PublishContent {
   const caption = target.caption?.trim() ? target.caption : post.caption;
   return {
     title: post.title,
@@ -139,7 +143,7 @@ async function publishLive(job: PublishingJobDocument, post: SocialPostDocument,
     const accessToken = await socialAccountService.accessToken(account);
     return await getProvider(job.platform).publish({
       account: {platformAccountId: account.platformAccountId, accountType: account.accountType, accessToken},
-      content
+      content: {...content, media: mediaForPlatform(job.platform, content.media)}
     });
   } catch (error) {
     if (error instanceof ProviderError && error.authFailed) {
@@ -224,7 +228,7 @@ export async function runPublishingJob(jobId: string): Promise<{status: string}>
   // Only the platform call is retried. A database error after the platform accepted the post
   // must not re-queue it, or the post goes out twice.
   try {
-    const problems = validateContent(job.platform, content);
+    const problems = [...validateContent(job.platform, content), ...(await mediaProblems(job.platform, content.media))];
     if (problems.length) throw new ProviderError(problems.join('. '), 'INVALID_CONTENT', false);
     if (mode === 'disabled') {
       throw new ProviderError(`${PLATFORM_LABELS[job.platform]} is turned off`, 'PLATFORM_DISABLED', false);

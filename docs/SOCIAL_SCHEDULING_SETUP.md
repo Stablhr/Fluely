@@ -5,15 +5,15 @@ The code for every platform is in place. Each platform has its own mode:
 
 | Mode | What happens |
 |------|--------------|
-| `dryrun` (default) | Everything runs except the final "post it" call. The post is marked published with a simulated id. Use this until a platform approves your app. |
+| `dryrun` (default outside production; production defaults to `live`) | Everything runs except the final "post it" call. The post is marked published with a simulated id. Use this until a platform approves your app. |
 | `live` | Real posts go out. |
 | `disabled` | The platform is hidden from connecting and scheduling. |
 
 Set the mode with `<PLATFORM>_MODE` in `backend/.env` and in Vercel (backend project),
 for example `LINKEDIN_MODE=live`.
 
-If a platform has **no client id / secret** set, "Connect" creates a demo account so you can
-try the whole flow. Once you add real credentials, "Connect" runs the real sign-in, even in
+If a platform has **no client id / secret** set, a platform in `dryrun` mode offers a demo account so
+you can try the whole flow; a `live` platform never does. Once you add real credentials, "Connect" runs the real sign-in, even in
 `dryrun` mode, so you can test connecting before the platform approves publishing.
 
 Accounts are **shared per workspace**: anyone in the workspace can schedule to an account
@@ -80,8 +80,8 @@ LINKEDIN_ORGANIZATIONS=false
 ```
 
 Limits: LinkedIn tokens last 60 days and cannot be refreshed for most apps, so people will
-be asked to reconnect about every two months. Text and image posts are supported; video
-posts to LinkedIn are not built yet.
+be asked to reconnect about every two months. Text, image and video posts are supported
+(one video, or up to 20 images).
 
 ## 2. Facebook Pages and Instagram (one Meta app for both)
 
@@ -158,7 +158,9 @@ INSTAGRAM_APP_SECRET=
    **Until the audit passes, TikTok only allows private posts** (`SELF_ONLY`), so keep
    `TIKTOK_PRIVACY=SELF_ONLY` until then.
 
-TikTok posts must be videos.
+TikTok posts are one video, or up to 20 photos. TikTok fetches photos only from a verified
+domain, so the frontend serves them at `/social-media/...`; verify the frontend's address as a
+URL prefix in the TikTok developer portal.
 
 ```env
 TIKTOK_CLIENT_KEY=

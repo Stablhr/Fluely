@@ -21,6 +21,25 @@ function metaFields(meta: Record<string, unknown>): string[] {
   return Array.isArray(fields) ? fields.filter((f): f is string => typeof f === 'string') : []
 }
 
+const FIELD_LABELS: Record<string, string> = {
+  title: 'title',
+  desc: 'description',
+  coverMediaId: 'cover',
+  coverSize: 'cover',
+  labelIds: 'labels',
+  dueDate: 'due date',
+  startDate: 'start date',
+  location: 'location',
+  mediaIds: 'attachments',
+  comments: 'comments',
+}
+
+/** " (title, due date)": what an edit changed, when the log says. */
+function editedParts(meta: Record<string, unknown>): string {
+  const parts = [...new Set(metaFields(meta).flatMap((field) => FIELD_LABELS[field] ?? []))]
+  return parts.length > 0 ? ` (${parts.join(', ')})` : ''
+}
+
 /**
  * One line of human wording per audit entry.
  *
@@ -30,7 +49,7 @@ function metaFields(meta: Record<string, unknown>): string[] {
  * List names for a move are looked up from the store, since the log carries
  * ids, not names.
  */
-function activityPhrase(entry: BoardActivityDto, lists: Record<string, List>): string {
+export function activityPhrase(entry: BoardActivityDto, lists: Record<string, List>): string {
   const who = entry.actor.name || 'Someone'
   const meta = entry.metadata ?? {}
   const title = metaText(meta, 'title')
@@ -66,7 +85,7 @@ function activityPhrase(entry: BoardActivityDto, lists: Record<string, List>): s
     case 'card.created':
       return `${who} added card ${quoted(title, 'a card')}`
     case 'card.updated':
-      return `${who} edited card ${quoted(title, 'a card')}`
+      return `${who} edited card ${quoted(title, 'a card')}${editedParts(meta)}`
     case 'card.status_changed':
       return `${who} marked ${quoted(title, 'a card')} ${meta.done ? 'done' : 'not done'}`
     case 'card.assigned':

@@ -1714,7 +1714,7 @@ export function StoreProvider({ children, currentUser }: StoreProviderProps) {
       const list = prev.lists[listId];
       if (!list) return prev;
       const board = prev.boards[list.boardId];
-      const card = makeCard(list, title, { id });
+      const card = makeCard(list, title, { id, createdBy: currentUser?.id });
       const base = withCardAdded(prev, card);
       return board
         ? {
@@ -3743,9 +3743,6 @@ export function StoreProvider({ children, currentUser }: StoreProviderProps) {
 
   const refreshSocialPost = (postId: string) => social.refreshPost(postId);
 
-  const removeMediaFromPost = (postId: string, mediaId: string) =>
-    social.removeMedia(postId, mediaId);
-
   const boards = useMemo(
     () =>
       Object.values(data.boards).sort((a, b) =>
@@ -3842,7 +3839,6 @@ export function StoreProvider({ children, currentUser }: StoreProviderProps) {
     retrySocialPost,
     refreshSocialJobs,
     refreshSocialPost,
-    removeMediaFromPost,
   };
 
   return (

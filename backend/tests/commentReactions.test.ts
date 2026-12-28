@@ -25,6 +25,7 @@ import {BoardModel} from '../api/models/Board.model';
 import {BoardCollaboratorModel} from '../api/models/BoardCollaborator.model';
 import {ListModel} from '../api/models/List.model';
 import {CardModel} from '../api/models/Card.model';
+import {ActivityLogModel} from '../api/models/ActivityLog.model';
 import {MediaAttachmentModel} from '../api/models/MediaAttachment.model';
 import {NotificationModel} from '../api/models/Notification.model';
 
@@ -693,5 +694,60 @@ describe('board settings', () => {
     const res = await patchBoard(owner._id, board._id, {name: 'Renamed', expectedRevision: board.revision + 5});
     expectError(res, 409, 'REVISION_CONFLICT');
     expect((await BoardModel.findById(board._id).lean())?.name).toBe('Launch');
+  });
+});
+
+describe('who made and edited a card', () => {
+  async function cardsOf(userId: Types.ObjectId, boardId: Types.ObjectId) {
+    const res = await request(app).get(`/api/boards/${boardId.toString()}/structure`).set('Cookie', sessionFor(userId).cookie);
+    expect(res.status).toBe(200);
+    return (res.body.data ?? res.body).cards as {id: string; title: string; createdBy: string | null; lastEditedBy: string | null}[];
+  }
+
+  it('records the maker and the last editor, and a comment is not an edit', async () => {
+    const {owner, board, card} = await setup();
+    const editor = await createUser();
+    await addCollaborator(board._id, editor._id, owner._id, 'editor');
+    const base = `/api/boards/${board._id.toString()}/cards`;
+    const send = (userId: Types.ObjectId, method: 'post' | 'patch', path: string, body: object) => {
+      const session = sessionFor(userId);
+      return request(app)[method](path).set('Cookie', session.cookie).set('X-CSRF-Token', session.csrf).send(body);
+    };
+
+    const made = await send(owner._id, 'post', base, {listId: card.listId.toString(), title: 'New'});
+    expect(made.status).toBe(201);
+    const path = `${base}/${made.body.card.id}`;
+    await send(editor._id, 'patch', path, {comments: [{id: 'c', text: 'Nice', reactions: {}}]}).expect(200);
+    expect((await cardsOf(owner._id, board._id)).find(c => c.title === 'New')).toMatchObject({
+      createdBy: owner._id.toString(),
+      lastEditedBy: null
+    });
+
+    await send(editor._id, 'patch', path, {desc: 'Better'}).expect(200);
+    expect((await cardsOf(owner._id, board._id)).find(c => c.title === 'New')).toMatchObject({
+      createdBy: owner._id.toString(),
+      lastEditedBy: editor._id.toString()
+    });
+
+    // The card's own history names both people.
+    const log = await request(app)
+      .get(`/api/boards/${board._id.toString()}/activity?targetId=${made.body.card.id}`)
+      .set('Cookie', sessionFor(owner._id).cookie);
+    expect(log.body.activity.map((a: {userId: string; actionType: string}) => [a.actionType, a.userId])).toEqual([
+      ['card.updated', editor._id.toString()],
+      ['card.updated', editor._id.toString()],
+      ['card.created', owner._id.toString()]
+    ]);
+  });
+
+  it('reads them from the activity log for cards made before they were recorded', async () => {
+    const {owner, board, card} = await setup();
+    const editor = await createUser();
+    const entry = {boardId: board._id, targetType: 'card', targetId: card._id.toString(), revision: 1};
+    await ActivityLogModel.create({...entry, userId: owner._id, actionType: 'card.created'});
+    await ActivityLogModel.create({...entry, userId: editor._id, actionType: 'card.updated', metadata: {fields: ['title']}});
+
+    const [old] = await cardsOf(owner._id, board._id);
+    expect(old).toMatchObject({createdBy: owner._id.toString(), lastEditedBy: editor._id.toString()});
   });
 });

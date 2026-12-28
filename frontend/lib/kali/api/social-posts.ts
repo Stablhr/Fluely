@@ -16,6 +16,20 @@ export interface SchedulingValidation {
   errors: string[]
 }
 
+/** One platform's preview: the exact text and files it will be given. */
+export interface PostPreviewItem {
+  platform: Platform
+  accountName?: string
+  profileImageUrl?: string
+  /** Reminder account: the person posts it themselves. */
+  reminder: boolean
+  /** The platform is in test mode, so nothing would really be posted. */
+  simulated: boolean
+  text: string
+  media: { type: 'image' | 'video'; url: string; name: string }[]
+  errors: string[]
+}
+
 export interface ScheduleResult {
   post: SocialPost
   scheduledAt: string
@@ -126,6 +140,14 @@ export const socialPostsApi = {
       const { data } = await httpClient.post<{ post: SocialPost }>('/social-posts', toWire(post))
       return fromWire(data.post)
     }),
+  /** Saves nothing. */
+  preview: async ({ title, caption, platforms, media }: Pick<SocialPost, 'title' | 'caption' | 'platforms' | 'media'>) => {
+    const { data } = await httpClient.post<{ previews: PostPreviewItem[] }>(
+      '/social-posts/preview',
+      toWire({ title, caption, platforms, media }),
+    )
+    return data.previews
+  },
   /** One-time upload of posts that so far lived only in this browser. */
   importLocal: async (posts: SocialPost[]) => {
     const { data } = await httpClient.post<{ imported: number; skipped: number }>(

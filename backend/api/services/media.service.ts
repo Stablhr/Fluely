@@ -14,6 +14,7 @@ import {ErrorCodes} from '../constants/errorCodes';
 import {MediaKind} from '../constants/product';
 import {paginationFrom, paginationMeta} from '../utils/pagination';
 import {parseObjectId} from '../utils/actor';
+import {SocialPostModel} from '../models/SocialPost.model';
 import {
   CloudinaryResourceType,
   deleteFromCloudinary,
@@ -219,6 +220,11 @@ export const mediaService = {
           throw new ApiError(403, ErrorCodes.FORBIDDEN, 'You have view-only access to this board');
         }
       }
+    }
+
+    // A social post still showing this file would go out with it missing.
+    if (await SocialPostModel.exists({'media.mediaId': id.toString()})) {
+      throw new ApiError(409, ErrorCodes.VALIDATION_ERROR, 'A social post still uses this file');
     }
 
     // Destroy first: if Cloudinary is unreachable the row survives and the

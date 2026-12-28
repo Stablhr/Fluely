@@ -1,9 +1,11 @@
 import {env} from '../../../config/env';
 import {assertOk, downloadMedia, form, http, json, sleep} from './http';
+import {onOwnDomain} from '../media';
 import {ProviderError, PublishInput, SocialProvider, TokenSet} from './types';
 
 /**
- * TikTok Content Posting API (Direct Post). The video is downloaded from
+ * TikTok Content Posting API (Direct Post). Photos are fetched by TikTok from
+ * our own verified domain (the only way it takes them). A video is downloaded from
  * Cloudinary and uploaded in chunks (`FILE_UPLOAD`), because `PULL_FROM_URL`
  * requires a domain verified with TikTok. Until TikTok audits the app, only
  * private posts are allowed, which `TIKTOK_PRIVACY` defaults to.
@@ -65,6 +67,8 @@ export function explainTikTokError(error: unknown): unknown {
   const known: Record<string, string> = {
     unaudited_client_can_only_post_to_private_accounts:
       "TikTok only lets apps it hasn't audited yet post to private accounts. Set the TikTok account to private (Settings → Privacy), or apply for TikTok's audit.",
+    url_ownership_unverified:
+      "TikTok couldn't load the photos: the app's web address isn't verified in the TikTok developer portal.",
     reached_active_user_cap: 'TikTok: this app has reached its daily limit of accounts that can post. Try again tomorrow.',
     spam_risk_too_many_posts: 'TikTok: this account has posted too many times today. Try again tomorrow.',
     privacy_level_option_mismatch: "TikTok: this account doesn't allow the privacy setting Fluely used.",
@@ -74,6 +78,38 @@ export function explainTikTokError(error: unknown): unknown {
   if (!code) return error;
   const retryable = code === 'reached_active_user_cap' || code === 'spam_risk_too_many_posts';
   return new ProviderError(known[code], code.toUpperCase(), retryable, code === 'scope_not_authorized');
+}
+
+type PublishInit = {data?: {publish_id: string; upload_url: string}; error?: {code: string; message: string}};
+
+async function startPost(path: string, auth: Record<string, string>, body: object, createsPost = false) {
+  let init: PublishInit;
+  try {
+    init = await json(`${API}${path}`, NAME, {method: 'POST', headers: auth, body: JSON.stringify(body), createsPost});
+  } catch (error) {
+    throw explainTikTokError(error);
+  }
+  if (!init.data || (init.error && init.error.code !== 'ok')) {
+    throw new ProviderError(`TikTok: ${init.error?.message ?? 'could not start the upload'}`, 'REJECTED', false);
+  }
+  return init.data;
+}
+
+/** TikTok processes a post on its side. Check briefly so a rejected one is reported now instead of looking posted. */
+async function waitUntilPosted(publishId: string, auth: Record<string, string>) {
+  for (let attempt = 0; attempt < 12; attempt += 1) {
+    await sleep(5000);
+    const status = await json<{data?: {status?: string; fail_reason?: string}}>(
+      `${API}/post/publish/status/fetch/`,
+      NAME,
+      {method: 'POST', headers: auth, body: JSON.stringify({publish_id: publishId})}
+    ).catch(() => null);
+    const state = status?.data?.status;
+    if (state === 'FAILED') {
+      throw new ProviderError(`TikTok could not publish the post: ${status?.data?.fail_reason ?? 'unknown reason'}`, 'REJECTED', false);
+    }
+    if (state === 'PUBLISH_COMPLETE') return;
+  }
 }
 
 export const tiktokProvider: SocialProvider = {
@@ -118,8 +154,9 @@ export const tiktokProvider: SocialProvider = {
 
   async publish({account, content}: PublishInput) {
     const video = content.media.find(m => m.type === 'video');
-    if (!video?.storageUrl) {
-      throw new ProviderError('TikTok posts need a video', 'MEDIA_REQUIRED', false);
+    const photos = content.media.filter(m => m.type === 'image' && m.storageUrl);
+    if (!video?.storageUrl && photos.length === 0) {
+      throw new ProviderError('TikTok posts need a video or photos', 'MEDIA_REQUIRED', false);
     }
     const auth = {Authorization: `Bearer ${account.accessToken}`, 'Content-Type': 'application/json; charset=UTF-8'};
 
@@ -144,6 +181,30 @@ export const tiktokProvider: SocialProvider = {
         false
       );
     }
+    if (!video?.storageUrl) {
+      const started = await startPost(
+        '/post/publish/content/init/',
+        auth,
+        {
+          media_type: 'PHOTO',
+          post_mode: 'DIRECT_POST',
+          post_info: {
+            title: content.title.slice(0, 90),
+            description: content.text.slice(0, 4000),
+            privacy_level: privacy,
+            disable_comment: Boolean(creator.data?.comment_disabled)
+          },
+          source_info: {
+            source: 'PULL_FROM_URL',
+            photo_cover_index: 0,
+            photo_images: photos.map(p => onOwnDomain(p.storageUrl as string))
+          }
+        },
+        true
+      );
+      await waitUntilPosted(started.publish_id, auth);
+      return {externalPostId: started.publish_id};
+    }
     const maxSeconds = creator.data?.max_video_post_duration_sec;
     if (maxSeconds && video.duration && video.duration > maxSeconds) {
       throw new ProviderError(
@@ -160,34 +221,22 @@ export const tiktokProvider: SocialProvider = {
     const chunkSize = size <= 64 * 1024 * 1024 ? size : CHUNK;
     const chunks = Math.max(1, Math.floor(size / chunkSize));
 
-    let init: {data?: {publish_id: string; upload_url: string}; error?: {code: string; message: string}};
-    try {
-      init = await json(`${API}/post/publish/video/init/`, NAME, {
-        method: 'POST',
-        headers: auth,
-        body: JSON.stringify({
-          post_info: {
-            title: content.text.slice(0, 2200),
-            privacy_level: privacy,
-            // Off unless the creator has turned them off in TikTok.
-            disable_comment: Boolean(creator.data?.comment_disabled),
-            disable_duet: Boolean(creator.data?.duet_disabled),
-            disable_stitch: Boolean(creator.data?.stitch_disabled)
-          },
-          source_info: {source: 'FILE_UPLOAD', video_size: size, chunk_size: chunkSize, total_chunk_count: chunks}
-        })
-      });
-    } catch (error) {
-      throw explainTikTokError(error);
-    }
-    if (!init.data || (init.error && init.error.code !== 'ok')) {
-      throw new ProviderError(`TikTok: ${init.error?.message ?? 'could not start the upload'}`, 'REJECTED', false);
-    }
+    const init = await startPost('/post/publish/video/init/', auth, {
+      post_info: {
+        title: content.text.slice(0, 2200),
+        privacy_level: privacy,
+        // Off unless the creator has turned them off in TikTok.
+        disable_comment: Boolean(creator.data?.comment_disabled),
+        disable_duet: Boolean(creator.data?.duet_disabled),
+        disable_stitch: Boolean(creator.data?.stitch_disabled)
+      },
+      source_info: {source: 'FILE_UPLOAD', video_size: size, chunk_size: chunkSize, total_chunk_count: chunks}
+    });
 
     for (let index = 0; index < chunks; index += 1) {
       const start = index * chunkSize;
       const end = index === chunks - 1 ? size : start + chunkSize;
-      const res = await http(init.data.upload_url, {
+      const res = await http(init.upload_url, {
         method: 'PUT',
         headers: {
           'Content-Type': type.startsWith('video/') ? type : 'video/mp4',
@@ -201,23 +250,8 @@ export const tiktokProvider: SocialProvider = {
       await assertOk(res, NAME);
     }
 
-    // TikTok processes the upload on its side. Check briefly so a rejected
-    // video is reported now instead of looking posted.
-    const publishId = init.data.publish_id;
-    for (let attempt = 0; attempt < 6; attempt += 1) {
-      await sleep(5000);
-      const status = await json<{data?: {status?: string; fail_reason?: string}}>(
-        `${API}/post/publish/status/fetch/`,
-        NAME,
-        {method: 'POST', headers: auth, body: JSON.stringify({publish_id: publishId})}
-      ).catch(() => null);
-      const state = status?.data?.status;
-      if (state === 'FAILED') {
-        throw new ProviderError(`TikTok could not publish the video: ${status?.data?.fail_reason ?? 'unknown reason'}`, 'REJECTED', false);
-      }
-      if (state === 'PUBLISH_COMPLETE') break;
-    }
+    await waitUntilPosted(init.publish_id, auth);
     // Private posts never get a public link; TikTok shows them in the creator's profile.
-    return {externalPostId: publishId};
+    return {externalPostId: init.publish_id};
   }
 };

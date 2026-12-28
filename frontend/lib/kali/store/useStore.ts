@@ -240,7 +240,6 @@ export interface Store {
   retrySocialPost: (id: string, platform?: Platform) => Promise<boolean>;
   refreshSocialJobs: (postId?: string) => Promise<void>;
   refreshSocialPost: (postId: string) => Promise<SocialPost | null>;
-  removeMediaFromPost: (postId: string, mediaId: string) => void;
 }
 
 export const StoreContext = createContext<Store | null>(null);
