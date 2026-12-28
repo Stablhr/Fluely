@@ -23,8 +23,8 @@ import {
 } from '@/lib/auth/authStyles';
 
 const PLANS = [
-  {value: 'personal', label: 'Personal', hint: 'Boards and your schedule'},
-  {value: 'workspace', label: 'Workspace', hint: 'Plus social media posting'}
+  {value: 'personal', label: 'Free', hint: 'Boards for personal use'},
+  {value: 'workspace', label: 'Workspace', hint: 'Your team and social posting'}
 ] as const;
 
 type Plan = (typeof PLANS)[number]['value'];

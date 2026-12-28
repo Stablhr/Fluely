@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
   X,
   UserPlus,
@@ -19,6 +20,7 @@ import type {
 import { useStore } from "@/lib/kali/store/useStore";
 import Modal from "../shared/Modal";
 import Avatar from "../shared/Avatar";
+import { useIsPersonal } from "../settings/usePreferences";
 import { resendInvite } from "@/lib/kali/api/invitations";
 
 const ROLE_OPTIONS: CollaboratorRole[] = ["editor", "viewer"];
@@ -76,6 +78,7 @@ export default function ShareModal({
   const menuRef = useRef<HTMLDivElement>(null);
 
   const mayManage = canManage(board.id);
+  const isPersonal = useIsPersonal();
   const isSaving = pendingBoardId === board.id;
 
   const collaborators: Collaborator[] = getCollaborators(board.id);
@@ -180,7 +183,18 @@ export default function ShareModal({
 
         <div className="scroll-slim flex-1 overflow-y-auto">
           {/* ── Invite ── */}
-          {mayManage ? (
+          {mayManage && isPersonal ? (
+            <p className="mx-5 mt-4 flex items-start gap-2 rounded-lg bg-surface-alt px-3 py-2.5 text-xs leading-relaxed text-text-secondary">
+              <UserPlus size={14} className="mt-0.5 shrink-0" />
+              <span>
+                The Free plan is for personal use.{" "}
+                <Link href="/settings?tab=plan" className="font-semibold text-primary hover:underline">
+                  Switch to Workspace
+                </Link>{" "}
+                to invite people. Anyone already here keeps their access.
+              </span>
+            </p>
+          ) : mayManage ? (
             <div className="px-5 pt-4 pb-3">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
                 <div className="flex-1">

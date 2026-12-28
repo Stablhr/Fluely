@@ -51,6 +51,14 @@ async function actorName(userId: Types.ObjectId): Promise<string> {
   return displayName(user);
 }
 
+async function withActorNames(entries: ActivityLogDocument[]) {
+  // Most polls find nothing new.
+  if (entries.length === 0) return [];
+  const actors = await userRepository.findNamesByIds(entries.map(entry => entry.userId));
+  const nameById = new Map(actors.map(user => [user._id.toString(), displayName(user)]));
+  return entries.map(entry => serialize(entry, nameById.get(entry.userId.toString()) ?? ''));
+}
+
 type ListOptions = {
   page: number;
   limit: number;
@@ -104,17 +112,7 @@ export const activityService = {
       actionType: options.actionType
     });
 
-    const actorIds = [...new Set(entries.map(entry => entry.userId.toString()))];
-    const actors = await Promise.all(actorIds.map(id => userRepository.findById(id)));
-    const nameById = new Map<string, string>(
-      actors
-        .filter((user): user is NonNullable<typeof user> => user !== null)
-        .map(user => [user._id.toString(), displayName(user)])
-    );
-
-    return entries.map(entry =>
-      serialize(entry, nameById.get(entry.userId.toString()) ?? '')
-    );
+    return withActorNames(entries);
   },
 
   /**
@@ -124,16 +122,6 @@ export const activityService = {
   async since(boardId: Types.ObjectId, since: number) {
     const entries = await activityLogRepository.listSince(boardId, since);
 
-    const actorIds = [...new Set(entries.map(entry => entry.userId.toString()))];
-    const actors = await Promise.all(actorIds.map(id => userRepository.findById(id)));
-    const nameById = new Map<string, string>(
-      actors
-        .filter((user): user is NonNullable<typeof user> => user !== null)
-        .map(user => [user._id.toString(), displayName(user)])
-    );
-
-    return entries.map(entry =>
-      serialize(entry, nameById.get(entry.userId.toString()) ?? '')
-    );
+    return withActorNames(entries);
   }
 };

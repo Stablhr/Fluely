@@ -58,6 +58,9 @@ export const workspaceRepository = {
   listMembers: (workspaceId: Types.ObjectId) =>
     WorkspaceMemberModel.find({workspaceId}).lean().exec(),
 
+  listMemberIds: (workspaceIds: Types.ObjectId[]): Promise<Types.ObjectId[]> =>
+    WorkspaceMemberModel.distinct('userId', {workspaceId: {$in: workspaceIds}}).exec(),
+
   removeMember: (workspaceId: Types.ObjectId, userId: Types.ObjectId) =>
     WorkspaceMemberModel.deleteOne({workspaceId, userId}).exec(),
 

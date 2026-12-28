@@ -67,6 +67,13 @@ type MoveCardInput = {
   expectedRevision?: number;
 };
 
+/*
+ * Writes to a single card do not check the board's revision. It counts every
+ * change on the board, so on a busy one nearly every edit looked stale and was
+ * dropped, although it touched a card nobody else was editing. Writes that
+ * replace a whole order still check it.
+ */
+
 /** Returns the list's cards in display order, backfilling positions if needed. */
 async function orderedCardsForList(
   boardId: Types.ObjectId,
@@ -469,7 +476,7 @@ export const cardService = {
       // A card may only be filed under a list on its own board, so the target list
       // is proven before anything is written.
       const targetList = await requireListForBoard(input.listId, board._id, session);
-      const revision = await bumpBoardRevision(board._id, input.expectedRevision, session);
+      const revision = await bumpBoardRevision(board._id, undefined, session);
 
       const siblings = await orderedCardsForList(board._id, new Types.ObjectId(input.listId), session, targetList);
       const position =
@@ -546,7 +553,7 @@ export const cardService = {
         ...(before.mediaIds ?? []),
         ...(before.coverMediaId ? [before.coverMediaId] : [])
       ]);
-      const revision = await bumpBoardRevision(board._id, input.expectedRevision, session);
+      const revision = await bumpBoardRevision(board._id, undefined, session);
 
       const patch: Record<string, unknown> = {};
       if (input.title !== undefined) patch.title = input.title;
@@ -814,7 +821,7 @@ export const cardService = {
       const before = await requireCardForBoard(cardId, board._id, session);
       const revision = await bumpBoardRevision(
         board._id,
-        input.expectedRevision,
+        undefined,
         session
       );
 
@@ -880,7 +887,12 @@ export const cardService = {
         );
       }
 
-      const revision = await bumpBoardRevision(board._id, input.expectedRevision, session);
+      // Only a whole-list order can overwrite someone else's move; anchors cannot.
+      const revision = await bumpBoardRevision(
+        board._id,
+        input.cardOrder ? input.expectedRevision : undefined,
+        session
+      );
 
       // The move is now a single-row write: `listId` + `position`. No sibling
       // card is touched, so concurrent moves to different cards can never
@@ -1061,14 +1073,13 @@ export const cardService = {
   async remove(
     actor: Actor,
     board: BoardDocument,
-    cardId: string,
-    expectedRevision?: number
+    cardId: string
   ) {
     // Files uploaded into this card go with it; library files it only points at stay.
     const files = Types.ObjectId.isValid(cardId) ? await mediaRepository.listByCard(new Types.ObjectId(cardId)) : [];
     const result = await withProductTransaction(async session => {
       const doomed = await requireCardForBoard(cardId, board._id, session);
-      const revision = await bumpBoardRevision(board._id, expectedRevision, session);
+      const revision = await bumpBoardRevision(board._id, undefined, session);
 
       const order = (
         await listOrderOf(doomed.listId.toString(), board._id, session)

@@ -7,9 +7,12 @@ export type BoardRole = (typeof BoardRoles)[number];
 export const BoardVisibilities = ['private', 'workspace', 'public'] as const;
 export type BoardVisibility = (typeof BoardVisibilities)[number];
 
-/** `personal` hides Social Posting; `workspace` has every feature. */
+/** `personal` (shown as "Free") has no Social Posting and cannot invite people; `workspace` has every feature. */
 export const AccountPlans = ['personal', 'workspace'] as const;
 export type AccountPlan = (typeof AccountPlans)[number];
+
+/** People on one Workspace-plan team, owner included. The app shows it too (frontend/lib/plans.ts). */
+export const WORKSPACE_PEOPLE_LIMIT = 50;
 
 /**
  * Collaborator roles. Deliberately narrower than BoardRoles: 'owner' is implied

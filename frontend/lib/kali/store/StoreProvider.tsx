@@ -1036,16 +1036,22 @@ export function StoreProvider({ children, currentUser }: StoreProviderProps) {
         let failed = false;
         try {
           let attempts = 0;
+          let behind = false;
           while (true) {
             try {
-              const revision = await send(
-                dataRef.current.boards[boardId]?.revision ?? undefined,
-              );
+              const known = dataRef.current.boards[boardId]?.revision ?? undefined;
+              const revision = await send(known);
               applyRevision(boardId, revision);
+              // The poll only pulls revisions newer than ours, so changes that
+              // landed between the two have to be read now or never show here.
+              if (behind || (known && revision && revision > known + 1)) {
+                scheduleStructureSyncRef.current(boardId);
+              }
               break;
             } catch (err) {
               if (!isRevisionConflict(err) || attempts >= 3) throw err;
               attempts += 1;
+              behind = true;
               // Re-read for the revision AND the structure, so the retry's send
               // computes its anchors from the server's current view rather than
               // a stale local copy.

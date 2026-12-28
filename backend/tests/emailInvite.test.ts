@@ -13,6 +13,8 @@ import {ACCESS_TOKEN_COOKIE, CSRF_COOKIE, REFRESH_TOKEN_COOKIE} from '../api/con
 import {hashToken} from '../api/utils/crypto';
 import {UserModel} from '../api/models/User.model';
 import {BoardModel} from '../api/models/Board.model';
+import {BoardCollaboratorModel} from '../api/models/BoardCollaborator.model';
+import {WORKSPACE_PEOPLE_LIMIT} from '../api/constants/product';
 import {BoardEmailInviteModel} from '../api/models/BoardEmailInvite.model';
 import {emailService} from '../api/services/email.service';
 import {authService} from '../api/services/auth.service';
@@ -127,5 +129,52 @@ describe('inviting an email with no account', () => {
     const cancelled = await as(owner._id).del(`/api/boards/${board._id}/collaborators/${invited.body.collaborator.id}`);
     expect(cancelled.status).toBe(200);
     expect(await BoardEmailInviteModel.countDocuments()).toBe(0);
+  });
+});
+
+describe('plan limits on inviting', () => {
+  const invite = (owner: Types.ObjectId, board: Types.ObjectId, email: string) =>
+    as(owner).post(`/api/boards/${board}/collaborators`, {email, role: 'viewer'});
+
+  it('refuses invites on the Free plan and keeps the people already there', async () => {
+    const {owner, board} = await ownerWithBoard();
+    const friend = new Types.ObjectId();
+    await BoardCollaboratorModel.create({boardId: board._id, userId: friend, role: 'viewer', status: 'accepted', invitedBy: owner._id});
+    await UserModel.updateOne({_id: owner._id}, {'preferences.plan': 'personal'});
+
+    const res = await invite(owner._id, board._id, NEW_EMAIL);
+
+    expect(res.status).toBe(403);
+    expect(res.body.code).toBe('PLAN_UPGRADE_REQUIRED');
+    expect(emailService.sendEmail).not.toHaveBeenCalled();
+    expect(await BoardCollaboratorModel.countDocuments({userId: friend, status: 'accepted'})).toBe(1);
+  });
+
+  it('counts each person once across boards and stops at the limit', async () => {
+    const {owner, board} = await ownerWithBoard();
+    const second = await BoardModel.create({name: 'Second', ownerId: owner._id});
+    const known = await UserModel.create({
+      firstName: 'Known', lastName: 'Person', email: 'known@example.test', passwordHash: 'x', isVerified: true
+    });
+    const row = (boardId: Types.ObjectId, userId: Types.ObjectId, status = 'accepted') => ({
+      boardId, userId, status, role: 'viewer', invitedBy: owner._id
+    });
+    // Owner + known + the rest = one seat short of the limit.
+    const others = Array.from({length: WORKSPACE_PEOPLE_LIMIT - 3}, () => new Types.ObjectId());
+    await BoardCollaboratorModel.insertMany([
+      row(board._id, known._id),
+      ...others.map(id => row(board._id, id)),
+      row(second._id, others[0]),
+      row(second._id, new Types.ObjectId(), 'declined')
+    ]);
+
+    expect((await invite(owner._id, board._id, NEW_EMAIL)).status).toBeLessThan(300);
+
+    const full = await invite(owner._id, board._id, 'one-too-many@example.test');
+    expect(full.status).toBe(403);
+    expect(full.body.code).toBe('PEOPLE_LIMIT_REACHED');
+
+    // Someone already on the team can still be added to another board.
+    expect((await invite(owner._id, second._id, 'known@example.test')).status).toBeLessThan(300);
   });
 });

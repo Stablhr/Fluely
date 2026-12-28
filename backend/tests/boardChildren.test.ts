@@ -327,7 +327,7 @@ describe('card writes', () => {
     mockedCards.findByIdForBoard.mockResolvedValue(card());
     mockedLists.findByIdForBoard.mockResolvedValue(list({cardOrder: [CARD, OTHER_CARD]}));
 
-    await cardService.remove(ACTOR, board(), CARD.toString(), 4);
+    await cardService.remove(ACTOR, board(), CARD.toString());
 
     expect(mockedLists.update).toHaveBeenCalledWith(
       LIST.toString(),
@@ -377,6 +377,32 @@ describe('child writes share the board revision', () => {
     });
 
     expect(result.revision).toBe(5);
+  });
+
+  it('saves a card edit made while someone else changed the board', async () => {
+    mockedCards.findByIdForBoard.mockResolvedValue(card());
+
+    await cardService.update(ACTOR, board(9), CARD.toString(), {title: 'New', expectedRevision: 4});
+
+    // Not conditional on revision 4, so the edit is not refused.
+    expect(mockedBoards.bumpRevision).toHaveBeenCalledWith({_id: BOARD}, undefined);
+    expect(mockedCards.update).toHaveBeenCalledWith(CARD.toString(), BOARD, {title: 'New'}, undefined);
+  });
+
+  it('still checks the revision for a move that rewrites the whole order', async () => {
+    mockedBoards.bumpRevision.mockResolvedValue(null as never);
+    mockedCards.findByIdForBoard.mockResolvedValue(card());
+    mockedLists.findByIdForBoard.mockResolvedValue(list());
+    mockedCards.listByBoard.mockResolvedValue([card()]);
+
+    await expect(
+      cardService.move(ACTOR, board(9), CARD.toString(), {
+        listId: LIST.toString(),
+        cardOrder: [CARD.toString()],
+        expectedRevision: 4
+      })
+    ).rejects.toMatchObject({statusCode: 409, code: 'REVISION_CONFLICT'});
+    expect(mockedCards.move).not.toHaveBeenCalled();
   });
 
   it('folds the expected revision into the bump so the check cannot be skipped', async () => {

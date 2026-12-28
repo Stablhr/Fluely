@@ -131,13 +131,11 @@ export const cardController = {
 
   async remove(req: Request, res: Response, next: NextFunction) {
     try {
-      const {expectedRevision} = req.query as {expectedRevision?: string};
       res.status(200).json(
         await cardService.remove(
           actorFromRequest(req),
           requireBoard(req),
-          req.params.cardId,
-          expectedRevision ? Number(expectedRevision) : undefined
+          req.params.cardId
         )
       );
     } catch (error) {

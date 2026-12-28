@@ -6,6 +6,7 @@ import {ErrorCodes} from '../constants/errorCodes';
 import {createSecureToken, hashToken} from '../utils/crypto';
 import {parseObjectId} from '../utils/actor';
 import {withProductTransaction} from '../utils/transaction';
+import {assertCanAddPerson} from './plan.service';
 import {WorkspaceMemberRole} from '../models/Workspace.model';
 import {logger} from '../logging/logger';
 
@@ -141,13 +142,12 @@ export const workspaceService = {
     assertMembership(membership?.role);
 
     const rows = await workspaceRepository.listMembers(id);
-    const users = await Promise.all(
-      rows.map(row => userRepository.findById(row.userId.toString()))
-    );
+    const users = await userRepository.findByIds(rows.map(row => row.userId));
+    const userById = new Map(users.map(user => [user._id.toString(), user]));
 
     return rows
-      .map((row, index) => {
-        const user = users[index];
+      .map(row => {
+        const user = userById.get(row.userId.toString());
         if (!user) return null;
         return {
           userId: row.userId.toString(),
@@ -179,6 +179,7 @@ export const workspaceService = {
         'That person is already in this workspace'
       );
     }
+    await assertCanAddPerson(workspace.ownerId, invitee._id);
 
     const membership = await workspaceRepository.addMember({
       workspaceId: workspace._id,
@@ -244,6 +245,7 @@ export const workspaceService = {
 
     const existing = await workspaceRepository.findMembership(workspace._id, userId);
     if (!existing) {
+      await assertCanAddPerson(workspace.ownerId, userId);
       await workspaceRepository.addMember({workspaceId: workspace._id, userId});
     }
 
